@@ -189,10 +189,18 @@ def _render_stat_bars(data: dict, primary: str, secondary: str, accent: str, clu
             {"label": "Kazanma İhtimali", "value": "64%", "pct": 64},
         ]
     bars_html = ""
-    for r in rows[:4]:
-        lbl = _esc(r.get("label") or "Veri")
-        val = _esc(r.get("value") or "")
-        pct = max(18, min(100, int(r.get("pct") or 70)))
+    for i, r in enumerate(rows[:4]):
+        if isinstance(r, dict):
+            lbl = _esc(r.get("label") or "Veri")
+            val = _esc(r.get("value") or "")
+            try:
+                pct = max(18, min(100, int(r.get("pct") or (85 - i * 12))))
+            except (TypeError, ValueError):
+                pct = max(25, 85 - i * 12)
+        else:
+            lbl = _esc(str(r))
+            val = ""
+            pct = max(25, 85 - i * 12)
         bars_html += f"""
         <div style="margin-bottom:34px;">
           <div style="display:flex; justify-content:space-between; font-size:32px; font-weight:800; margin-bottom:12px;">
@@ -252,9 +260,13 @@ def _render_timeline(data: dict, primary: str, secondary: str, accent: str, club
             {"tag": "ADIM 3", "text": "Son karar bu hafta açıklanıyor"},
         ]
     items_html = ""
-    for st in steps[:4]:
-        tag = _esc(st.get("tag") or "DETAY")
-        txt = _esc(st.get("text") or "")
+    for i, st in enumerate(steps[:4]):
+        if isinstance(st, dict):
+            tag = _esc(st.get("tag") or f"ADIM {i + 1}")
+            txt = _esc(st.get("text") or "")
+        else:
+            tag = f"ADIM {i + 1}"
+            txt = _esc(str(st))
         items_html += f"""
         <div style="display:flex; gap:24px; align-items:flex-start; margin-bottom:34px;">
           <div style="min-width:150px; padding:12px 16px; border-radius:14px; background:{primary};
@@ -285,9 +297,14 @@ def _render_career_journey(data: dict, primary: str, secondary: str, accent: str
         ]
     nodes_html = ""
     for i, st in enumerate(stops[:5]):
-        yr = _esc(st.get("year") or "DÖNEM")
-        clb = _esc(st.get("club") or "")
-        note = _esc(st.get("note") or "")
+        if isinstance(st, dict):
+            yr = _esc(st.get("year") or "DÖNEM")
+            clb = _esc(st.get("club") or "")
+            note = _esc(st.get("note") or "")
+        else:
+            yr = f"DURAK {i + 1}"
+            clb = _esc(str(st))
+            note = ""
         arrow = "" if i == len(stops[:5]) - 1 else f'<div style="text-align:center; font-size:28px; color:{accent}; margin:6px 0;">▼</div>'
         nodes_html += f"""
         <div style="display:flex; align-items:center; gap:22px; background:rgba(15,23,42,0.88);
