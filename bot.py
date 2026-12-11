@@ -2,9 +2,9 @@
 SoccerPai — 7/24 Türk Futbolu YouTube Shorts + Instagram Reels Otomasyonu
 
 Günde 3 prime-time yayın:
-- 12:30 TR -> Transfer & Kulüp Gündemi
-- 17:30 TR -> Maç Önü / Muhtemel 11 & Taktik
-- 22:30 TR -> "Bu Oyuncu Şu An Ne Yapıyor?" (Süper Lig Nostalji)
+- 12:30 TR -> transfer  : Güncel Transfer & Kulüp Gündemi
+- 17:30 TR -> matchday  : Maç Önü / Takım Gündemi & Taktik
+- 22:30 TR -> nostalgia : "Bu Oyuncu Şu An Ne Yapıyor?" Süper Lig Efsaneleri Belgeseli
 """
 
 import json
@@ -17,7 +17,7 @@ from datetime import datetime, timedelta, timezone
 
 from config import DATA_DIR, DRY_RUN, OUTPUT_DIR, WORK_DIR
 from src.football_fetcher import enrich_story, fetch_football_stories
-from src.nostalgia_engine import fetch_verified_player_photos, pick_next_player, research_player
+from src.nostalgia_engine import pick_next_player, research_player
 from src.video_engine import build_football_short
 from src.youtube_uploader import has_youtube_credentials, upload_youtube_short
 
@@ -65,8 +65,10 @@ def _save_history(titles: list[str]) -> None:
 
 def _resolve_slot() -> str:
     explicit = os.getenv("SLOT_MODE", "auto").strip().lower()
-    if explicit in ("transfer", "matchday", "night", "nostalgia"):
+    if explicit in ("transfer", "matchday", "nostalgia"):
         return explicit
+    if explicit == "night":
+        return "nostalgia"
     tr_hour = (datetime.now(timezone.utc) + timedelta(hours=3)).hour
     if tr_hour < 15:
         return "transfer"
@@ -77,38 +79,35 @@ def _resolve_slot() -> str:
 
 def run() -> int:
     slot = _resolve_slot()
-    forced_player = os.getenv("FORCED_PLAYER", "").strip()
-    is_nostalgia = slot in ("night", "nostalgia") or bool(forced_player)
-    logger.info("SoccerPai otomasyonu başlatıldı (SLOT=%s, NOSTALGIA=%s, DRY_RUN=%s)", slot, is_nostalgia, DRY_RUN)
+    forced_player = os.getenv("PLAYER_NAME", "").strip()
+    if forced_player:
+        slot = "nostalgia"
+    logger.info("SoccerPai otomasyonu başlatıldı (SLOT=%s, DRY_RUN=%s)", slot, DRY_RUN)
 
     past = _load_history()
-    WORK_DIR.mkdir(parents=True, exist_ok=True)
-    verified_photos = None
+    nostalgia_profile = None
 
-    if is_nostalgia:
-        player_name, club_key, hint = pick_next_player(past, forced_player=forced_player)
-        profile = research_player(player_name, club_key, hint)
-        verified_photos = fetch_verified_player_photos(player_name, WORK_DIR, max_photos=3)
-        history_key = player_name
+    if slot == "nostalgia":
+        player_name, club_key, league_hint = pick_next_player(past, forced_player=forced_player)
+        nostalgia_profile = research_player(player_name, club_key, league_hint)
         source_context = (
-            f"Oyuncu: {profile.player_name}\n"
-            f"Süper Lig Takımları: {profile.super_lig_hint}\n\n"
-            f"{profile.wiki_summary}\n\n"
-            f"2025-2026 Güncel Haberler:\n{profile.recent_news or 'Ek güncel haber yok, Wikipedia kariyer sonuna odaklan.'}"
+            f"Oyuncu: {nostalgia_profile.player_name}\n"
+            f"Süper Lig Kulübü: {nostalgia_profile.super_lig_hint}\n\n"
+            f"Biyografi & Kariyer (Wikipedia):\n{nostalgia_profile.wiki_summary}\n\n"
+            f"2025-2026 Güncel Haberler:\n{nostalgia_profile.recent_news or 'Güncel ekstra haber yok; Wikipedia bilgisine dayan.'}"
         )
-        logger.info("Nostalji oyuncusu seçildi: %s (tema=%s, doğrulanan foto=%d)", player_name, club_key, len(verified_photos))
+        history_key = f"NOSTALGIA: {player_name}"
+        logger.info("Nostalji modu -> Seçilen oyuncu: %s (%s)", player_name, club_key)
     else:
         stories = fetch_football_stories(limit_per_feed=12)
         candidates = [s for s in stories if not _is_duplicate_topic(s.title, past)]
         if not candidates:
             logger.info("Yeni futbol haberi bulunamadı.")
             return 0
-
         chosen = enrich_story(candidates[0])
         club_key = chosen.club_key
         history_key = chosen.title
         logger.info("Seçilen futbol haberi [puan=%.1f | kulüp=%s]: %s", chosen.score, club_key, chosen.title)
-
         source_context = (
             f"Kulüp / Tema: {club_key}\n"
             f"Kaynak: {chosen.source}\n"
@@ -119,13 +118,12 @@ def run() -> int:
 
     out_mp4 = OUTPUT_DIR / f"soccerpai_{slot}.mp4"
     pkg = build_football_short(
-        source_context,
-        club_key,
-        slot,
-        WORK_DIR,
-        out_mp4,
-        verified_photos=verified_photos,
-        is_nostalgia=is_nostalgia,
+        source_context=source_context,
+        club_key=club_key,
+        slot_mode=slot,
+        work_dir=WORK_DIR,
+        out_mp4=out_mp4,
+        nostalgia_profile=nostalgia_profile,
     )
 
     logger.info("=" * 60)
@@ -135,11 +133,12 @@ def run() -> int:
     logger.info("=" * 60)
 
     # Instagram Reels çapraz yayın metadata'sı
+    extra_tags = "#nostalji #efsane #süperlig #futbol #reels #soccerpai" if slot == "nostalgia" else "#futbol #süperlig #galatasaray #fenerbahçe #beşiktaş #reels #soccerpai"
     (OUTPUT_DIR / "latest_meta.json").write_text(
         json.dumps(
             {
                 "title": pkg.title,
-                "caption": f"{pkg.title.replace('#Shorts', '').strip()} ⚽🔥\n\n{pkg.description}\n\n#futbol #süperlig #galatasaray #fenerbahçe #beşiktaş #reels #soccerpai",
+                "caption": f"{pkg.title.replace('#Shorts', '').strip()} ⚽🔥\n\n{pkg.description}\n\n{extra_tags}",
                 "video_file": pkg.video_path.name,
             },
             ensure_ascii=False,
