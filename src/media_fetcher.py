@@ -79,6 +79,14 @@ _EXCLUDED_TITLE_WORDS = (
     "kit",
     "jersey svg",
     "locator",
+    "ticket",
+    "restaurant",
+    "store",
+    "shop",
+    "parking",
+    "metro",
+    "construction",
+    "toilet",
 )
 
 
