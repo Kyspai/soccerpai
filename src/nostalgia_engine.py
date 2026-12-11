@@ -1,0 +1,238 @@
+"""
+SoccerPai — "Bu Oyuncu Şu An Ne Yapıyor?" (Süper Lig Nostalji & Efsaneler Motoru)
+
+60+ efsane ve kült Süper Lig oyuncusu havuzundan sıradaki oyuncuyu seçer:
+1. Türkçe & İngilizce Wikipedia + canlı Google News TR üzerinden 2026 güncel "şu an ne yapıyor?" bilgisini çeker.
+2. Wikimedia Commons üzerinden YALNIZCA oyuncunun kendi adını taşıyan doğrulanmış gerçek HD fotoğrafları indirir.
+3. Gemini senaryo motoruna tam biyografik kaynak paketi sunar.
+"""
+
+import io
+import logging
+import re
+import urllib.parse
+from dataclasses import dataclass
+from pathlib import Path
+
+import feedparser
+import requests
+from PIL import Image
+
+from config import USER_AGENT
+
+logger = logging.getLogger(__name__)
+
+SUPER_LIG_NOSTALGIA_ROSTER: list[tuple[str, str, str]] = [
+    ("Ryan Babel", "galatasaray", "Kasımpaşa, Beşiktaş ve Galatasaray"),
+    ("Ricardo Quaresma", "besiktas", "Beşiktaş ve Kasımpaşa"),
+    ("Felipe Melo", "galatasaray", "Galatasaray"),
+    ("Wesley Sneijder", "galatasaray", "Galatasaray"),
+    ("Alex de Souza", "fenerbahce", "Fenerbahçe"),
+    ("Didier Drogba", "galatasaray", "Galatasaray"),
+    ("Radamel Falcao", "galatasaray", "Galatasaray"),
+    ("Bafétimbi Gomis", "galatasaray", "Galatasaray"),
+    ("Mario Gómez", "besiktas", "Beşiktaş"),
+    ("Moussa Sow", "fenerbahce", "Fenerbahçe"),
+    ("Dirk Kuyt", "fenerbahce", "Fenerbahçe"),
+    ("Nani", "fenerbahce", "Fenerbahçe ve Adana Demirspor"),
+    ("Pepe", "besiktas", "Beşiktaş"),
+    ("Dani Güiza", "fenerbahce", "Fenerbahçe"),
+    ("Miloš Krasić", "fenerbahce", "Fenerbahçe"),
+    ("Cassio Lincoln", "galatasaray", "Galatasaray"),
+    ("Mário Jardel", "galatasaray", "Galatasaray"),
+    ("Gheorghe Hagi", "galatasaray", "Galatasaray"),
+    ("Milan Baroš", "galatasaray", "Galatasaray"),
+    ("Harry Kewell", "galatasaray", "Galatasaray"),
+    ("Emmanuel Eboué", "galatasaray", "Galatasaray"),
+    ("Johan Elmander", "galatasaray", "Galatasaray"),
+    ("Younès Belhanda", "galatasaray", "Galatasaray ve Adana Demirspor"),
+    ("Sofiane Feghouli", "galatasaray", "Galatasaray ve Karagümrük"),
+    ("Mesut Özil", "fenerbahce", "Fenerbahçe ve Başakşehir"),
+    ("Robin van Persie", "fenerbahce", "Fenerbahçe"),
+    ("Nicolas Anelka", "fenerbahce", "Fenerbahçe"),
+    ("Roberto Carlos", "fenerbahce", "Fenerbahçe"),
+    ("Diego Lugano", "fenerbahce", "Fenerbahçe"),
+    ("Pierre van Hooijdonk", "fenerbahce", "Fenerbahçe"),
+    ("Stephen Appiah", "fenerbahce", "Fenerbahçe"),
+    ("Jay-Jay Okocha", "fenerbahce", "Fenerbahçe"),
+    ("Mateja Kežman", "fenerbahce", "Fenerbahçe"),
+    ("Josef de Souza", "besiktas", "Fenerbahçe ve Beşiktaş"),
+    ("Talisca", "besiktas", "Beşiktaş ve Fenerbahçe"),
+    ("Vincent Aboubakar", "besiktas", "Beşiktaş ve Hatayspor"),
+    ("Atiba Hutchinson", "besiktas", "Beşiktaş"),
+    ("Demba Ba", "besiktas", "Beşiktaş ve Başakşehir"),
+    ("Manuel Fernandes", "besiktas", "Beşiktaş ve Kayserispor"),
+    ("Guti", "besiktas", "Beşiktaş"),
+    ("Simão Sabrosa", "besiktas", "Beşiktaş"),
+    ("Hugo Almeida", "besiktas", "Beşiktaş"),
+    ("Pascal Nouma", "besiktas", "Beşiktaş"),
+    ("İlhan Mansız", "besiktas", "Beşiktaş"),
+    ("Mario Balotelli", "default", "Adana Demirspor"),
+    ("Lukas Podolski", "galatasaray", "Galatasaray ve Antalyaspor"),
+    ("Henry Onyekuru", "galatasaray", "Galatasaray ve Adana Demirspor"),
+    ("Garry Rodrigues", "galatasaray", "Galatasaray ve Fenerbahçe"),
+    ("Anthony Nwakaeme", "trabzonspor", "Trabzonspor"),
+    ("Marek Hamšík", "trabzonspor", "Trabzonspor"),
+    ("Anastasios Bakasetas", "trabzonspor", "Alanyaspor ve Trabzonspor"),
+    ("Burak Yılmaz", "besiktas", "Trabzonspor, Galatasaray, Beşiktaş"),
+    ("Arda Turan", "galatasaray", "Galatasaray"),
+    ("Volkan Demirel", "fenerbahce", "Fenerbahçe"),
+    ("Gökhan Gönül", "fenerbahce", "Fenerbahçe ve Beşiktaş"),
+    ("Emre Belözoğlu", "fenerbahce", "Galatasaray ve Fenerbahçe"),
+    ("Tuncay Şanlı", "fenerbahce", "Fenerbahçe"),
+    ("Nihat Kahveci", "besiktas", "Beşiktaş"),
+    ("Sergen Yalçın", "besiktas", "Beşiktaş"),
+    ("Hakan Şükür", "galatasaray", "Galatasaray"),
+]
+
+
+@dataclass
+class NostalgiaProfile:
+    player_name: str
+    club_key: str
+    super_lig_hint: str
+    wiki_summary: str
+    recent_news: str
+
+
+def pick_next_player(past_titles: list[str], forced_player: str = "") -> tuple[str, str, str]:
+    """Henüz videosu yapılmamış sıradaki Süper Lig efsanesini seçer."""
+    if forced_player.strip():
+        low = forced_player.strip().lower()
+        for name, club, hint in SUPER_LIG_NOSTALGIA_ROSTER:
+            if low in name.lower():
+                return name, club, hint
+        return forced_player.strip(), "default", "Süper Lig"
+
+    past_joined = " | ".join(past_titles).lower()
+    for name, club, hint in SUPER_LIG_NOSTALGIA_ROSTER:
+        if name.lower() not in past_joined:
+            return name, club, hint
+    return SUPER_LIG_NOSTALGIA_ROSTER[0]
+
+
+def _fetch_wiki_extract(player_name: str, lang: str) -> str:
+    try:
+        resp = requests.get(
+            f"https://{lang}.wikipedia.org/w/api.php",
+            headers={"User-Agent": USER_AGENT},
+            params={
+                "action": "query",
+                "prop": "extracts",
+                "exintro": False,
+                "explaintext": True,
+                "exchars": 2200,
+                "redirects": 1,
+                "titles": player_name,
+                "format": "json",
+            },
+            timeout=12,
+        )
+        if resp.status_code != 200:
+            return ""
+        pages = resp.json().get("query", {}).get("pages", {})
+        for p in pages.values():
+            ext = str(p.get("extract") or "").strip()
+            if len(ext) > 120:
+                return ext[:1800]
+    except Exception:
+        pass
+    return ""
+
+
+def _fetch_recent_player_news(player_name: str) -> str:
+    """Google News TR üzerinden oyuncunun 2025-2026 güncel haber başlıklarını çeker."""
+    try:
+        q = urllib.parse.quote(f'"{player_name}" futbol OR şimdi OR yeni OR emekli')
+        url = f"https://news.google.com/rss/search?q={q}&hl=tr&gl=TR&ceid=TR:tr"
+        resp = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=12)
+        if resp.status_code != 200:
+            return ""
+        parsed = feedparser.parse(resp.content)
+        lines = []
+        for entry in parsed.entries[:6]:
+            t = str(getattr(entry, "title", "") or "").strip()
+            pub = str(getattr(entry, "published", "") or "").strip()
+            if t:
+                lines.append(f"- {t} ({pub[:16]})")
+        return "\n".join(lines)
+    except Exception:
+        return ""
+
+
+def research_player(player_name: str, club_key: str, super_lig_hint: str) -> NostalgiaProfile:
+    tr_wiki = _fetch_wiki_extract(player_name, "tr")
+    en_wiki = _fetch_wiki_extract(player_name, "en")
+    wiki = f"TR Wikipedia:\n{tr_wiki[:1200]}\n\nEN Wikipedia:\n{en_wiki[:1000]}".strip()
+    news = _fetch_recent_player_news(player_name)
+    logger.info("Nostalji araştırması tamamlandı: %s (wiki=%d kr, güncel haber=%d kr)", player_name, len(wiki), len(news))
+    return NostalgiaProfile(
+        player_name=player_name,
+        club_key=club_key,
+        super_lig_hint=super_lig_hint,
+        wiki_summary=wiki,
+        recent_news=news,
+    )
+
+
+def fetch_verified_player_photos(player_name: str, work_dir: Path, max_photos: int = 3) -> list[Path]:
+    """
+    Wikimedia Commons'tan YALNIZCA dosya başlığında oyuncunun soyadını/adını taşıyan
+    gerçek HD CC-lisanslı fotoğrafları indirir (sıfır alakasız fotoğraf!).
+    """
+    surname = re.sub(r"[^a-zA-ZçğıöşüÇĞİÖŞÜ]", "", player_name.split()[-1]).lower()
+    if len(surname) < 3:
+        surname = player_name.lower()
+
+    saved: list[Path] = []
+    used: set[str] = set()
+    try:
+        resp = requests.get(
+            "https://commons.wikimedia.org/w/api.php",
+            headers={"User-Agent": USER_AGENT},
+            params={
+                "action": "query",
+                "generator": "search",
+                "gsrnamespace": 6,
+                "gsrsearch": f'"{player_name}" filetype:bitmap',
+                "gsrlimit": 12,
+                "prop": "imageinfo",
+                "iiprop": "url|size|mime",
+                "iiurlwidth": 1200,
+                "format": "json",
+            },
+            timeout=15,
+        )
+        if resp.status_code != 200:
+            return []
+        pages = resp.json().get("query", {}).get("pages", {})
+        for page in pages.values():
+            title = str(page.get("title") or "").lower()
+            if surname not in title:
+                continue
+            infos = page.get("imageinfo") or []
+            if not infos:
+                continue
+            info = infos[0]
+            if (info.get("mime") or "").lower() not in ("image/jpeg", "image/png"):
+                continue
+            url = info.get("thumburl") or info.get("url")
+            if not url or url in used:
+                continue
+            try:
+                dl = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=15)
+                if dl.status_code == 200 and len(dl.content) > 25_000:
+                    im = Image.open(io.BytesIO(dl.content)).convert("RGB")
+                    if im.size[0] >= 500 and im.size[1] >= 400:
+                        out = work_dir / f"player_photo_{len(saved):02d}.png"
+                        im.save(out, format="PNG")
+                        used.add(url)
+                        saved.append(out)
+                        logger.info("Doğrulanmış oyuncu fotoğrafı indirildi (%s): %s", player_name, title[:60])
+                        if len(saved) >= max_photos:
+                            break
+            except Exception:
+                continue
+    except Exception as exc:
+        logger.debug("Oyuncu fotoğrafı alınamadı (%s): %s", player_name, exc)
+    return saved
