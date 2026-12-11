@@ -26,9 +26,10 @@ from typing import Any, Callable, Optional
 
 import requests
 from google import genai
-from PIL import Image
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 
 from config import GEMINI_API_KEY, GEMINI_MODEL, USER_AGENT
+from src.beat_maker import get_background_beat
 from src.tactics_renderer import render_broadcast_frames
 
 logger = logging.getLogger(__name__)
@@ -44,11 +45,11 @@ ZORUNLU KURALLAR:
 2. İLK YARIM SANİYE KURALI (1. Cümle):
    - "Selam", "Merhaba", "Bugünkü haberimizde" gibi girişler KESİNLİKLE YASAK!
    - İlk kelime doğrudan çarpıcı skor, bonservis rakamı, sürpriz kadro kararı veya transfer bombası olsun.
-3. Her cümle (`sentence`) kısa, akıcı, tutkulu spor spikeri/analisti konuşma dilinde ve 7-13 kelime arasında olmalı:
+3. Her cümle (`sentence`) kısa, vurucu, tutkulu spor spikeri konuşma dilinde ve KESİNLİKLE 6-9 kelime arasında olmalı (toplam video süresi tam 34-42 saniye çıksın, 44 saniyeyi asla aşmasın):
    - 1. cümle: Kaydırmayı anında durduran kanıtlı futbol kancası.
    - 2-7. cümleler: Somut rakamlar, taktik detaylar, kadro/transfer gerçekleri (bilgi uydurma!).
-   - 8. cümle: Taraftarları yoruma kilitleyen somut A/B kıyas sorusu (ör. "Sence bu maçta Osimhen mi, En-Nesyri mi fark yaratır?"). Klişe "Ne düşünüyorsunuz?" YASAK!
-   - 9. cümle: "Günlük futbol analizleri ve son dakika kadroları için SoccerPai'ye abone olup takip etmeyi unutma."
+   - 8. cümle: Taraftarları yoruma kilitleyen somut A/B kıyas sorusu (ör. "Sence Osimhen mi, En-Nesyri mi fark yaratır?"). Klişe "Ne düşünüyorsunuz?" YASAK!
+   - 9. cümle: "Günlük futbol analizleri için SoccerPai'ye abone ol!"
 4. "AI YAZMIŞ" İŞARETLERİ YASAK: Uzun tire (—), motivasyon klişeleri, boş karşıtlık cümleleri kullanma.
 5. YOUTUBE BAŞLIĞI (`youtube_title`): Max 55 karakter + " #Shorts" (kulüp/oyuncu adı en başta olsun).
 6. GÖRSEL YÖNETİM (`layout` + `visual_data` + `flux_prompt`):
@@ -75,6 +76,53 @@ JSON Şeması:
       "layout": "hero_stat | pitch_lineup | stat_bars | vs_compare | timeline | poll_debate | flux_art | outro_cta",
       "visual_data": {},
       "flux_prompt": "2D modern editorial sports vector illustration of ..., dramatic stadium lights, no text, no letters, no watermark"
+    }
+  ]
+}"""
+
+
+NOSTALGIA_SCRIPT_PROMPT = """Sen Türkiye'nin en çok izlenen futbol belgesel & nostalji Shorts kanalı SOCCERPAI'nin baş senaristisin.
+Verilen Süper Lig efsanesinin hikayesini ("Bu Oyuncu Şu An Ne Yapıyor?" formatında) 34-42 saniyelik, melankolik ve sürükleyici TAM 9 VURUCU CÜMLELİK senaryoya dönüştüreceksin.
+
+ZORUNLU KURALLAR:
+1. `scenes` dizisi KESİNLİKLE tam 9 öğe içermelidir.
+2. İLK YARIM SANİYE KURALI (1. Cümle):
+   - "Selam", "Merhaba", "Bu videoda" KESİNLİKLE YASAK!
+   - Doğrudan efsaneyi ve merakı patlat: Örn. "Süper Lig'i sallayan Ryan Babel şu an ne yapıyor?" veya "[Takım] taraftarının unutamadığı [Oyuncu] şimdi nerede?"
+3. Her cümle (`sentence`) KESİNLİKLE 6-9 kelime arasında, akıcı belgesel tonunda olsun (toplam süre 34-42 sn):
+   - 1. cümle: İlk 0.18sn hook (oyuncunun adı + şu an ne yapıyor merakı).
+   - 2. cümle: İlk çıkışı ve onu dünyaya tanıtan dönem.
+   - 3. cümle: Süper Lig'e geliş hikayesi.
+   - 4. cümle: Türkiye'de yaptıkları (şampiyonluk/coşku YA DA beklentileri karşılayamaması — verilen kaynağa sadık kal, bilgi uydurma!).
+   - 5. cümle: Süper Lig'den ayrıldıktan sonra gittiği takımlar.
+   - 6. cümle: Kariyerindeki kırılma anı veya futbolu bırakma / geçiş süreci.
+   - 7. cümle: ŞU AN NE YAPIYOR? (2025-2026 güncel işi, rolü veya hayatı — verilen Wikipedia ve haber kaynaklarından!).
+   - 8. cümle: Taraftarları bölen somut A/B yorum savaşı sorusu (ör. "Sence Babel efsane miydi, beklentinin altında mı kaldı?").
+   - 9. cümle: "Yarın hangi eski yıldızı anlatalım? Yorumda yaz ve SoccerPai'ye abone ol!"
+4. "AI YAZMIŞ" İŞARETLERİ YASAK (uzun tire, motivasyon klişeleri yok).
+5. YOUTUBE BAŞLIĞI (`youtube_title`): Max 55 karakter + " #Shorts" (oyuncu adı en başta: ör. "Ryan Babel Şu An Ne Yapıyor? #Shorts").
+6. GÖRSEL YÖNETİM (`layout` + `visual_data` + `flux_prompt`):
+   - Sahne 1: `hero_stat` (`{"metric": "DÖNEM / YIL", "label": "OYUNCU ADI", "sub": "SÜPER LİG NOSTALJİ"}`)
+   - Sahne 2, 4, 6: `player_photo` (doğrulanmış gerçek oyuncu fotoğrafı kullanılır; `visual_data` da yine fallback için dolu olsun)
+   - Sahne 3: `career_journey` (`{"title": "KARİYER YOLCULUĞU", "stops": [{"year": "2004", "club": "AJAX", "note": "Avrupa çıkışı"}, {"year": "2017", "club": "BEŞİKTAŞ", "note": "Süper Lig şampiyonluğu"}, {"year": "2019", "club": "GALATASARAY", "note": "Kısa dönem"}, {"year": "ŞİMDİ", "club": "GÜNCEL", "note": "Yeni hayat"}]}`)
+   - Sahne 5: `stat_bars` (`{"title": "SÜPER LİG KARNESİ", "items": [{"label": "...", "value": "...", "pct": 85}]}`)
+   - Sahne 7: `where_now` (`{"player": "OYUNCU ADI", "headline": "BÜYÜK FİNAL / YENİ ROL", "status": "2026 güncel durumu tek net cümle", "year": "2026 GÜNCEL"}`)
+   - Sahne 8: `poll_debate` (`{"question": "...", "option_a": "...", "option_b": "..."}`)
+   - Sahne 9: `outro_cta` (`{}`)
+7. Sadece saf JSON döndür.
+
+JSON Şeması:
+{
+  "youtube_title": "Oyuncu Adı Şu An Ne Yapıyor? #Shorts",
+  "youtube_description": "Kısa kariyer özeti + yarın kimi anlatalım? + #futbol #süperlig #nostalji #shorts",
+  "youtube_tags": ["futbol", "süper lig", "nostalji", "şu an ne yapıyor", "shorts", "soccerpai"],
+  "scenes": [
+    {
+      "sentence": "Türkçe konuşma cümlesi",
+      "card_title": "KISA BAŞLIK (2-4 KELİME)",
+      "layout": "hero_stat | player_photo | career_journey | stat_bars | where_now | poll_debate | outro_cta",
+      "visual_data": {},
+      "flux_prompt": "2D nostalgic moody sports documentary illustration of ..., warm golden stadium spotlights, no text, no letters, no watermark"
     }
   ]
 }"""
@@ -128,9 +176,11 @@ def _run_with_timeout(fn: Callable[[], Any], timeout_sec: float) -> Any:
     return box.get("res")
 
 
-def generate_football_script(source_context: str, slot_mode: str) -> dict:
+def generate_football_script(source_context: str, slot_mode: str, is_nostalgia: bool = False) -> dict:
     client = genai.Client(api_key=GEMINI_API_KEY)
-    prompt = f"Yayın Slotu: {slot_mode}\n\nFutbol Haberi:\n{source_context}\n\nKurallara birebir uyarak JSON üret."
+    sys_prompt = NOSTALGIA_SCRIPT_PROMPT if is_nostalgia else FOOTBALL_SCRIPT_PROMPT
+    label = "Nostalji Dosyası" if is_nostalgia else "Futbol Haberi"
+    prompt = f"Yayın Slotu: {slot_mode}\n\n{label}:\n{source_context}\n\nKurallara birebir uyarak JSON üret."
     models = list(dict.fromkeys([GEMINI_MODEL, "gemini-3.5-flash-lite", "gemini-4-hydrogen"]))
     last_err: Optional[Exception] = None
 
@@ -139,7 +189,7 @@ def generate_football_script(source_context: str, slot_mode: str) -> dict:
             interaction = _run_with_timeout(
                 lambda m_name=m: client.interactions.create(
                     model=m_name,
-                    system_instruction=FOOTBALL_SCRIPT_PROMPT,
+                    system_instruction=sys_prompt,
                     input=prompt,
                     store=False,
                     timeout=20.0,
@@ -326,32 +376,71 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     ass_path.write_text(header + "\n".join(events) + "\n", encoding="utf-8")
 
 
+def _prepare_wide_photo_frame(src_img: Path, out_img: Path) -> Path:
+    """
+    Doğrulanmış gerçek oyuncu fotoğrafını kesip tanınmaz hale getirmeden 1080x1920
+    (koyu sıcak nostalji bulanık fon + ortada tam kırpılmamış fotoğraf) çerçeveye oturtur.
+    """
+    cw, ch = 1080, 1920
+    im = Image.open(src_img).convert("RGB")
+    iw, ih = im.size
+
+    scale_bg = max(cw / iw, ch / ih)
+    bg = im.resize((int(iw * scale_bg), int(ih * scale_bg)), Image.Resampling.LANCZOS)
+    left, top = (bg.width - cw) // 2, (bg.height - ch) // 2
+    bg = bg.crop((left, top, left + cw, top + ch))
+    bg = bg.filter(ImageFilter.GaussianBlur(radius=32))
+    bg = ImageEnhance.Brightness(bg).enhance(0.32)
+
+    max_fw, max_fh = int(cw * 0.92), int(ch * 0.54)
+    fit = min(max_fw / iw, max_fh / ih)
+    fw, fh = max(1, int(iw * fit)), max(1, int(ih * fit))
+    fg = im.resize((fw, fh), Image.Resampling.LANCZOS)
+
+    px = (cw - fw) // 2
+    py = int(ch * 0.47) - fh // 2
+    draw = ImageDraw.Draw(bg)
+    draw.rounded_rectangle(
+        [(px - 6, py - 6), (px + fw + 6, py + fh + 6)],
+        radius=16,
+        fill=(10, 14, 24),
+        outline=(245, 158, 11),
+        width=3,
+    )
+    bg.paste(fg, (px, py))
+    bg.save(out_img, format="PNG")
+    return out_img
+
+
 def build_football_short(
     source_context: str,
     club_key: str,
     slot_mode: str,
     work_dir: Path,
     out_mp4: Path,
+    verified_photos: Optional[list[Path]] = None,
+    is_nostalgia: bool = False,
 ) -> VideoPackage:
     work_dir.mkdir(parents=True, exist_ok=True)
     out_mp4.parent.mkdir(parents=True, exist_ok=True)
 
-    script = generate_football_script(source_context, slot_mode)
+    script = generate_football_script(source_context, slot_mode, is_nostalgia=is_nostalgia)
     raw_scenes = script["scenes"][:9]
     sentences = [str(s["sentence"]).strip() for s in raw_scenes]
 
-    # 1) Tek parça Sadaltager TTS
+    # 1) Tek parça Sadaltager TTS + telifsiz melankolik boombap arka plan beat'i
     full_audio = work_dir / "full_narration.wav"
     total_dur = synthesize_narration(sentences, full_audio)
+    beat_audio = get_background_beat(work_dir, total_dur, seed=abs(hash(source_context[:60])) % 97)
 
     # 2) Tüm 9 sahne için Playwright 1080x1920 telifsiz futbol yayın/taktik kartlarını üret
     broadcast_paths = render_broadcast_frames(raw_scenes, club_key, work_dir)
 
-    # 3) flux_art olarak işaretlenen sahnelerde (max 2-3 sahne) Pollinations FLUX illüstrasyonu dene;
-    #    başarılı olursa onu kullan, rate-limit olursa zaten hazır olan Playwright yayın kartını koru!
+    # 3) Her sahne için en uygun görseli yerleştir (doğrulanmış oyuncu foto / FLUX / Playwright kart)
     weights = [max(4, len(s)) for s in sentences]
     total_weight = float(sum(weights))
     scenes: list[SceneAsset] = []
+    photo_queue = list(verified_photos or [])
 
     for idx, sc in enumerate(raw_scenes):
         dur = max(2.4, total_dur * (weights[idx] / total_weight))
@@ -359,7 +448,13 @@ def build_football_short(
         layout = str(sc.get("layout") or "").lower()
         flux_prompt = str(sc.get("flux_prompt") or "").strip()
 
-        if layout == "flux_art" and flux_prompt and idx not in (0, 8):
+        if (layout == "player_photo" or (is_nostalgia and idx in (1, 3, 5))) and photo_queue and idx not in (0, 8):
+            raw_photo = photo_queue.pop(0)
+            framed_photo = work_dir / f"framed_photo_{idx:02d}.png"
+            _prepare_wide_photo_frame(raw_photo, framed_photo)
+            media_path = framed_photo
+            logger.info("Sahne %d/9: Doğrulanmış Wikimedia oyuncu fotoğrafı (geniş kadraj) kullanıldı.", idx + 1)
+        elif layout in ("flux_art", "player_photo") and flux_prompt and idx not in (0, 8):
             flux_out = work_dir / f"flux_{idx:02d}.png"
             got = _fetch_flux_illustration(flux_prompt, flux_out, seed=random.randint(1000, 999999) + idx * 41)
             if got:
@@ -417,14 +512,25 @@ def build_football_short(
     _build_ass_subtitles(scenes, ass_path)
     ass_esc = ass_path.as_posix().replace(":", "\\:")
 
+    fade_out = max(1.5, total_dur - 1.2)
+    complex_filter = (
+        f"[0:v]ass='{ass_esc}'[vout];"
+        "[1:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,volume=1.0[v];"
+        f"[2:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,volume=0.14,"
+        f"afade=t=in:st=0:d=0.6,afade=t=out:st={fade_out:.2f}:d=1.2[b];"
+        "[v][b]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[aout]"
+    )
+
     subprocess.run(
         [
             "ffmpeg", "-y", "-loglevel", "error",
             "-i", str(raw_video),
             "-i", str(full_audio),
-            "-vf", f"ass='{ass_esc}'",
+            "-stream_loop", "-1", "-i", str(beat_audio),
+            "-filter_complex", complex_filter,
+            "-map", "[vout]", "-map", "[aout]",
             "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p",
-            "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2",
+            "-c:a", "aac", "-b:a", "192k",
             "-shortest",
             "-movflags", "+faststart",
             str(out_mp4),
