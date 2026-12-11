@@ -1,0 +1,116 @@
+name: SoccerPai Shorts & Reels Otomasyonu
+
+on:
+  schedule:
+    # 1) 12:30 TR -> Transfer & Kulüp Gündemi
+    - cron: "30 9 * * *"
+    # 2) 17:30 TR -> Maç Önü / Muhtemel 11 & Taktik
+    - cron: "30 14 * * *"
+    # 3) 22:30 TR -> Maç Sonu / Gece Futbol Özeti
+    - cron: "30 19 * * *"
+  workflow_dispatch:
+    inputs:
+      slot_mode:
+        description: "Yayın Slotu (auto / transfer / matchday / night)"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - "auto"
+          - "transfer"
+          - "matchday"
+          - "night"
+      dry_run:
+        description: "Test modu (true = yüklemez, indirilebilir örnek video üretir)"
+        required: false
+        default: "true"
+        type: choice
+        options:
+          - "true"
+          - "false"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: soccerpai-video
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: Python 3.12 kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: FFmpeg ve Türkçe serif/sans fontlarını kur
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+
+      - name: Python bağımlılıklarını ve Playwright Chromium'u kur
+        run: |
+          pip install -r requirements.txt
+          playwright install chromium
+
+      - name: SoccerPai Shorts videosunu üret ve YouTube'a yayınla
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: "gemini-3.1-flash-lite"
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          SLOT_MODE: ${{ github.event.inputs.slot_mode || 'auto' }}
+          DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+        run: python bot.py
+
+      - name: Instagram Reels olarak da yayınla (IG secrets tanımlıysa)
+        if: ${{ (github.event.inputs.dry_run || 'false') != 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+        run: |
+          if [ -z "$IG_USER_ID" ] || [ -z "$IG_ACCESS_TOKEN" ]; then
+            echo "IG_USER_ID / IG_ACCESS_TOKEN tanımlı değil, Instagram Reels atlandı."
+            exit 0
+          fi
+          MP4=$(ls output_videos/*.mp4 2>/dev/null | head -n 1)
+          if [ -z "$MP4" ]; then
+            exit 0
+          fi
+          FNAME=$(basename "$MP4")
+          gh release view latest-short >/dev/null 2>&1 || gh release create latest-short --title "Latest SoccerPai Video" --notes "Rolling public video asset for Instagram Reels Graph API"
+          gh release upload latest-short "$MP4" --clobber
+          PUBLIC_URL="https://github.com/${{ github.repository }}/releases/download/latest-short/${FNAME}"
+          python -c "import json, pathlib; from src.instagram_uploader import upload_instagram_reel; meta = json.loads(pathlib.Path('output_videos/latest_meta.json').read_text(encoding='utf-8')); upload_instagram_reel('$PUBLIC_URL', meta['caption'])"
+
+      - name: Örnek videoyu artifact olarak yükle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: soccerpai-video
+          path: output_videos/
+          retention-days: 3
+
+      - name: Video geçmişini kaydet
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/posted_videos.json 2>/dev/null || true
+          if git diff --staged --quiet; then
+            echo "Değişiklik yok."
+          else
+            git commit -m "chore: soccerpai geçmişini güncelle [skip ci]"
+            git pull --rebase --autostash origin main || true
+            git push
+          fi
