@@ -248,12 +248,14 @@ def prepare_wide_editorial_frame(
     accent_hex: str = "#F59E0B",
 ) -> Path:
     """
-    Gerçek fotoğrafları kırpıp bozmadan 1620x2880 (1.5x supersampled) 9:16 çerçeveye oturtur:
-    - Arkada GaussianBlur(42) + karartılmış (0.34) tam boy zemin
-    - Ortada fotoğrafın TAMAMI (max_fw=%94, max_fh=%56, y=%47) ince kenarlıkla
+    Gerçek fotoğrafları kırpıp bozmadan 1620x2880 (1.5x supersampled) 9:16
+    keskin kenarlı editoryal spor dergisi plakasına yerleştirir:
+    - Arkada koyu mat (%22 parlaklık) bulanık atmosfer zemini
+    - Ortada fotoğrafın TAMAMI (0px mimari köşe, ince #F4F1EA + kulüp rengi hairline)
     """
     cw, ch = 1620, 2880
     im = Image.open(src_img).convert("RGB")
+    im = ImageEnhance.Contrast(im).enhance(1.06)
     iw, ih = im.size
     aspect = iw / float(max(1, ih))
     accent_rgb = _parse_hex_rgb(accent_hex)
@@ -264,11 +266,11 @@ def prepare_wide_editorial_frame(
         left = (bg.width - cw) // 2
         top = (bg.height - ch) // 2
         bg = bg.crop((left, top, left + cw, top + ch))
-        bg = bg.filter(ImageFilter.GaussianBlur(radius=42))
-        bg = ImageEnhance.Brightness(bg).enhance(0.34)
+        bg = bg.filter(ImageFilter.GaussianBlur(radius=48))
+        bg = ImageEnhance.Brightness(bg).enhance(0.22)
 
-        max_fw = int(cw * 0.94)
-        max_fh = int(ch * 0.56)
+        max_fw = int(cw * 0.90)
+        max_fh = int(ch * 0.54)
         fit_scale = min(max_fw / iw, max_fh / ih)
         fw, fh = max(1, int(iw * fit_scale)), max(1, int(ih * fit_scale))
         fg = im.resize((fw, fh), Image.Resampling.LANCZOS)
@@ -277,12 +279,16 @@ def prepare_wide_editorial_frame(
         py = int(ch * 0.47) - fh // 2
 
         draw = ImageDraw.Draw(bg)
-        draw.rounded_rectangle(
-            [(px - 8, py - 8), (px + fw + 8, py + fh + 8)],
-            radius=20,
-            fill=(8, 12, 22),
-            outline=accent_rgb,
-            width=4,
+        # Keskin 0px mimari baskı çerçevesi + kulüp renginde sol/alt vurgu şeridi
+        draw.rectangle(
+            [(px - 10, py - 10), (px + fw + 10, py + fh + 10)],
+            fill=(14, 16, 20),
+            outline=(244, 241, 234),
+            width=2,
+        )
+        draw.rectangle(
+            [(px - 10, py - 10), (px + 2, py + fh + 10)],
+            fill=accent_rgb,
         )
         bg.paste(fg, (px, py))
         bg.save(out_img, format="PNG")
