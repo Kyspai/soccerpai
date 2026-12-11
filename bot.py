@@ -18,6 +18,7 @@ from datetime import datetime, timedelta, timezone
 from config import DATA_DIR, DRY_RUN, OUTPUT_DIR, WORK_DIR
 from src.football_fetcher import enrich_story, fetch_football_stories
 from src.nostalgia_engine import pick_next_player, research_player
+from src.queue_manager import mark_queued_published, pop_next_queued_video
 from src.video_engine import build_football_short
 from src.youtube_uploader import has_youtube_credentials, upload_youtube_short
 
@@ -86,6 +87,41 @@ def run() -> int:
 
     past = _load_history()
     nostalgia_profile = None
+
+    # Önce kuyrukta (GitHub Release: video-queue) bu slot için hazır Flow videosu varsa onu al
+    if not forced_player:
+        queued = pop_next_queued_video(slot, OUTPUT_DIR)
+        if queued:
+            v_path = queued["video_path"]
+            extra_tags = "#nostalji #efsane #süperlig #futbol #reels #soccerpai" if slot == "nostalgia" else "#futbol #süperlig #galatasaray #fenerbahçe #beşiktaş #reels #soccerpai"
+            (OUTPUT_DIR / "latest_meta.json").write_text(
+                json.dumps(
+                    {
+                        "title": queued["title"],
+                        "caption": f"{queued['title'].replace('#Shorts', '').strip()} ⚽🔥\n\n{queued['description']}\n\n{extra_tags}",
+                        "video_file": v_path.name,
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+            logger.info("Kuyruktaki hazır Flow videosu yayınlanıyor: %s", queued["title"])
+            if not DRY_RUN and has_youtube_credentials():
+                yt_url = upload_youtube_short(
+                    video_path=v_path,
+                    title=queued["title"],
+                    description=queued["description"],
+                    tags=queued["tags"],
+                    privacy_status="public",
+                )
+                if yt_url:
+                    mark_queued_published(queued["id"], yt_url=yt_url)
+                    past.append(f"QUEUE: {queued['title']}")
+                    _save_history(past)
+            else:
+                logger.info("DRY_RUN veya YT_* secrets eksik — kuyruk videosu önizleme olarak hazırlandı.")
+            return 0
 
     if slot == "nostalgia":
         player_name, club_key, league_hint = pick_next_player(past, forced_player=forced_player)
