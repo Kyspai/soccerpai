@@ -11,9 +11,26 @@ Google Gemini TTS (`Sadaltager`) tarafından üretilen tek parça ses dosyası �
 
 import logging
 import re
+import subprocess
 from pathlib import Path
 
+import numpy as np
+
 logger = logging.getLogger(__name__)
+
+
+def _load_audio_16k_mono(wav_path: Path) -> np.ndarray:
+    """PyAV metadata_errors uyumsuzluğunu tamamen atlamak için FFmpeg ile 16kHz mono float32 dizi okur."""
+    proc = subprocess.run(
+        [
+            "ffmpeg", "-y", "-loglevel", "error",
+            "-i", str(wav_path),
+            "-ar", "16000", "-ac", "1", "-f", "s16le", "-",
+        ],
+        capture_output=True,
+        check=True,
+    )
+    return np.frombuffer(proc.stdout, dtype=np.int16).astype(np.float32) / 32768.0
 
 
 def _fallback_alignment(
@@ -64,9 +81,10 @@ def align_spoken_words(
     try:
         from faster_whisper import WhisperModel  # type: ignore
 
+        audio_arr = _load_audio_16k_mono(wav_path)
         model = WhisperModel("base", device="cpu", compute_type="int8")
         segments, _ = model.transcribe(
-            str(wav_path),
+            audio_arr,
             language="tr",
             word_timestamps=True,
             vad_filter=False,
