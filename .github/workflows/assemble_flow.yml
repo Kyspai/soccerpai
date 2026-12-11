@@ -1,0 +1,51 @@
+name: SoccerPai Flow Video Birleştirici
+
+on:
+  workflow_dispatch:
+    inputs:
+      episode_id:
+        description: "Bölüm ID (ör. quaresma_01)"
+        required: true
+        default: "quaresma_01"
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  assemble-flow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: Python 3.12 kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: FFmpeg ve fontları kur
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+
+      - name: Bağımlılıkları ve Playwright'ı kur
+        run: |
+          pip install -r requirements.txt
+          playwright install chromium
+
+      - name: Flow Veo 3.1 + Sadaltager + Whisper + Boombap birleştir
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          EPISODE_ID: ${{ github.event.inputs.episode_id }}
+        run: python assemble_flow_short.py
+
+      - name: Hazır Flow Shorts videosunu artifact olarak yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: soccerpai-flow-video
+          path: output_videos/
+          retention-days: 3
