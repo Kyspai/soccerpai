@@ -17,13 +17,14 @@ import re
 import subprocess
 import threading
 import wave
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Optional
 
 from google import genai
 
 from config import GEMINI_API_KEY, GEMINI_MODEL
+from src.audio_aligner import align_spoken_words
 from src.beat_maker import get_background_beat
 from src.football_fetcher import CLUB_THEMES
 from src.media_fetcher import fetch_club_stadium_photos, prepare_wide_editorial_frame
@@ -105,6 +106,7 @@ class SceneAsset:
     card_title: str
     media_path: Path
     duration_sec: float
+    word_timings: list[tuple[str, float, float]] = field(default_factory=list)
 
 
 @dataclass
@@ -269,6 +271,30 @@ def _wrap_words(words: list[str], max_chars: int = 24) -> list[list[str]]:
     return lines
 
 
+def _chunk_timed_words(
+    word_timings: list[tuple[str, float, float]],
+    max_words: int = 4,
+    max_chars: int = 24,
+) -> list[list[tuple[str, float, float]]]:
+    """Konuşulan kelimeleri 3-4 kelimelik anlık okunabilir alt yazı öbeklerine böler."""
+    chunks: list[list[tuple[str, float, float]]] = []
+    cur: list[tuple[str, float, float]] = []
+    cur_len = 0
+    for wt in word_timings:
+        w = wt[0]
+        add = len(w) + (1 if cur else 0)
+        if cur and (len(cur) >= max_words or cur_len + add > max_chars):
+            chunks.append(cur)
+            cur = [wt]
+            cur_len = len(w)
+        else:
+            cur.append(wt)
+            cur_len += add
+    if cur:
+        chunks.append(cur)
+    return chunks
+
+
 def _build_ass_subtitles(scenes: list[SceneAsset], ass_path: Path) -> None:
     header = """[Script Info]
 ScriptType: v4.00+
@@ -281,7 +307,7 @@ ScaledBorderAndShadow: yes
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Brand,DejaVu Sans Mono,26,&H00EAF1F4,&H00EAF1F4,&H0014100E,&H00000000,-1,0,0,0,100,100,4,0,1,2,0,8,72,72,92,1
 Style: CardTitle,DejaVu Serif,48,&H00EAF1F4,&H00EAF1F4,&H0014100E,&H90000000,-1,0,0,0,100,100,0,0,1,3,2,8,85,85,172,1
-Style: Karaoke,DejaVu Serif,50,&H001BBDF5,&H00EAF1F4,&H00100A06,&HA0000000,-1,0,0,0,100,100,0,0,1,4,2,2,95,95,210,1
+Style: Karaoke,DejaVu Serif,54,&H001BBDF5,&H00EAF1F4,&H00100A06,&HA0000000,-1,0,0,0,100,100,0,0,1,4,2,2,95,95,215,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -297,19 +323,29 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         events.append(
             f"Dialogue: 2,{_ass_time(st)},{_ass_time(en)},CardTitle,,0,0,0,,{spring}{_ass_escape(sc.card_title.upper())}"
         )
-        words = sc.sentence.strip().split()
-        if words:
-            total_w = sum(max(2, len(w)) for w in words)
-            usable_cs = max(20, int(round((sc.duration_sec - 0.12) * 100)))
-            formatted_lines = []
-            for lw in _wrap_words(words, max_chars=24):
-                parts = []
-                for w in lw:
-                    w_cs = max(8, int(round(usable_cs * (max(2, len(w)) / float(total_w)))))
-                    parts.append(f"{{\\kf{w_cs}}}{_ass_escape(w)}")
-                formatted_lines.append(" ".join(parts))
+
+        # Whisper gerçek zaman damgalı anlık 3-4 kelimelik karaoke öbekleri
+        w_timings = sc.word_timings
+        if not w_timings:
+            words = sc.sentence.strip().split()
+            span = max(0.3, sc.duration_sec)
+            w_timings = [
+                (w, st + (i / max(1, len(words))) * span, st + ((i + 1) / max(1, len(words))) * span)
+                for i, w in enumerate(words)
+            ]
+
+        for chunk in _chunk_timed_words(w_timings, max_words=4, max_chars=24):
+            c_start = chunk[0][1]
+            c_end = chunk[-1][2]
+            if c_end <= c_start:
+                c_end = c_start + 0.25
+            parts = []
+            for wi, (w, wst, wen) in enumerate(chunk):
+                next_st = chunk[wi + 1][1] if wi + 1 < len(chunk) else c_end
+                dur_cs = max(6, int(round(max(0.06, next_st - wst) * 100)))
+                parts.append(f"{{\\kf{dur_cs}}}{_ass_escape(w)}")
             events.append(
-                f"Dialogue: 3,{_ass_time(st)},{_ass_time(en)},Karaoke,,0,0,0,,{r'\N'.join(formatted_lines)}"
+                f"Dialogue: 3,{_ass_time(c_start)},{_ass_time(c_end)},Karaoke,,0,0,0,,{' '.join(parts)}"
             )
         cursor = en
 
@@ -332,9 +368,10 @@ def build_football_short(
     raw_scenes = script["scenes"][:9]
     sentences = [str(s["sentence"]).strip() for s in raw_scenes]
 
-    # 1) Tek parça Sadaltager TTS + 2) Telifsiz melankolik boombap beat
+    # 1) Tek parça Sadaltager TTS + faster-whisper gerçek kelime zamanlaması + melankolik beat
     full_audio = work_dir / "full_narration.wav"
     total_dur = synthesize_narration(sentences, full_audio, is_nostalgia=is_nostalgia)
+    scene_bounds, scene_words = align_spoken_words(full_audio, sentences, total_dur)
     beat_seed = sum(ord(c) for c in (nostalgia_profile.player_name if nostalgia_profile else club_key))
     beat_audio = get_background_beat(work_dir, total_dur, seed=beat_seed)
 
@@ -350,13 +387,12 @@ def build_football_short(
     broadcast_paths = render_broadcast_frames(raw_scenes, club_key, work_dir)
     _, _, accent_hex, _ = CLUB_THEMES.get(club_key, CLUB_THEMES["default"])
 
-    weights = [max(4, len(s)) for s in sentences]
-    total_weight = float(sum(weights))
     scenes: list[SceneAsset] = []
     photo_cursor = 0
 
     for idx, sc in enumerate(raw_scenes):
-        dur = max(2.2, total_dur * (weights[idx] / total_weight))
+        st_b, en_b = scene_bounds[idx]
+        dur = max(1.6, en_b - st_b)
         media_path = broadcast_paths[idx]
         layout = str(sc.get("layout") or "").lower()
 
@@ -377,6 +413,7 @@ def build_football_short(
                 card_title=str(sc.get("card_title") or f"SAHNE {idx+1}").strip()[:34],
                 media_path=media_path,
                 duration_sec=dur,
+                word_timings=scene_words[idx],
             )
         )
 
