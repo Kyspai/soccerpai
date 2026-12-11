@@ -279,16 +279,16 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Brand,DejaVu Sans,32,&H00FFFFFF,&H00FFFFFF,&H00599605,&H00000000,-1,0,0,0,100,100,3,0,3,14,0,8,70,70,88,1
-Style: CardTitle,DejaVu Serif,50,&H00FFFFFF,&H00FFFFFF,&H00120C08,&H90000000,-1,0,0,0,100,100,1,0,1,4,3,8,85,85,175,1
-Style: Karaoke,DejaVu Serif,52,&H001BBDF5,&H00FFFFFF,&H00100A06,&HA0000000,-1,0,0,0,100,100,0,0,1,4,3,2,95,95,215,1
+Style: Brand,DejaVu Sans Mono,26,&H00EAF1F4,&H00EAF1F4,&H0014100E,&H00000000,-1,0,0,0,100,100,4,0,1,2,0,8,72,72,92,1
+Style: CardTitle,DejaVu Serif,48,&H00EAF1F4,&H00EAF1F4,&H0014100E,&H90000000,-1,0,0,0,100,100,0,0,1,3,2,8,85,85,172,1
+Style: Karaoke,DejaVu Serif,50,&H001BBDF5,&H00EAF1F4,&H00100A06,&HA0000000,-1,0,0,0,100,100,0,0,1,4,2,2,95,95,210,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     events: list[str] = []
     total_dur = sum(s.duration_sec for s in scenes)
-    events.append(f"Dialogue: 2,{_ass_time(0)},{_ass_time(total_dur)},Brand,,0,0,0,,⚽ SOCCERPAI  |  @SoccerPai")
+    events.append(f"Dialogue: 2,{_ass_time(0)},{_ass_time(total_dur)},Brand,,0,0,0,,SOCCERPAI  //  @SOCCERPAI")
 
     cursor = 0.0
     for sc in scenes:
@@ -387,9 +387,9 @@ def build_football_short(
         frames = max(30, int(round(sc.duration_sec * 30)))
         vf = (
             "scale=2160:3840:flags=lanczos,"
-            f"zoompan=z='1.0+0.06*(on/{frames})':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s=1080x1920:fps=30,"
-            "drawbox=x=0:y=0:w=1080:h=310:color=black@0.42:t=fill,"
-            "drawbox=x=0:y=1460:w=1080:h=460:color=black@0.58:t=fill"
+            f"zoompan=z='1.0+0.04*(on/{frames})':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s=1080x1920:fps=30,"
+            "drawbox=x=0:y=0:w=1080:h=305:color=black@0.40:t=fill,"
+            "drawbox=x=0:y=1470:w=1080:h=450:color=black@0.56:t=fill"
         )
         subprocess.run(
             [
