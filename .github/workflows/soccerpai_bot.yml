@@ -2,11 +2,11 @@ name: SoccerPai Shorts & Reels Otomasyonu
 
 on:
   schedule:
-    # 1) 12:30 TR -> Transfer & Kulüp Gündemi
+    # 1) 12:30 TR -> Güncel Transfer & Kulüp Gündemi
     - cron: "30 9 * * *"
-    # 2) 17:30 TR -> Maç Önü / Muhtemel 11 & Taktik
+    # 2) 17:30 TR -> Maç Önü / Kulüp Gündemi & Taktik
     - cron: "30 14 * * *"
-    # 3) 22:30 TR -> "Bu Oyuncu Şu An Ne Yapıyor?" (Süper Lig Nostalji)
+    # 3) 22:30 TR -> "Bu Oyuncu Şu An Ne Yapıyor?" Süper Lig Nostalji
     - cron: "30 19 * * *"
   workflow_dispatch:
     inputs:
@@ -20,8 +20,8 @@ on:
           - "transfer"
           - "matchday"
           - "nostalgia"
-      forced_player:
-        description: "Nostalji testi için belirli oyuncu adı (ör. Ryan Babel)"
+      player_name:
+        description: "Nostalji oyuncu adı (isteğe bağlı, ör. Ryan Babel)"
         required: false
         default: ""
         type: string
@@ -70,11 +70,12 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: "gemini-3.1-flash-lite"
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
           SLOT_MODE: ${{ github.event.inputs.slot_mode || 'auto' }}
-          FORCED_PLAYER: ${{ github.event.inputs.forced_player || '' }}
+          PLAYER_NAME: ${{ github.event.inputs.player_name || '' }}
           DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
         run: python bot.py
 
