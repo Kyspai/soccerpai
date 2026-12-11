@@ -30,11 +30,11 @@ CLUB_THEMES = {
 }
 
 _CLUB_KEYWORDS = {
-    "galatasaray": ("galatasaray", "cimbom", "aslan", "okan buruk", "osimhen", "icardi", "barış alper", "torreira", "sane"),
-    "fenerbahce": ("fenerbahçe", "fenerbahce", "kanarya", "mourinho", "en-nesyri", "dzeko", "tadic", "szymanski", "talisca", "ali koç"),
-    "besiktas": ("beşiktaş", "besiktas", "kartal", "immobile", "rafa silva", "gedson", "semih kılıçsoy", "solskjaer"),
-    "trabzonspor": ("trabzonspor", "fırtına", "bordo-mavi", "uğurcan", "visca", "banza"),
-    "milli_takim": ("milli takım", "ay-yıldız", "montella", "arda güler", "kenan yıldız", "hakan çalhanoğlu", "euro 2028", "dünya kupası"),
+    "galatasaray": ("galatasaray", "cimbom", "aslan", "okan buruk", "rams park", "ali sami yen", "osimhen", "torreira", "sarı-kırmızılı"),
+    "fenerbahce": ("fenerbahçe", "fenerbahce", "kanarya", "şükrü saracoğlu", "ülker stadyumu", "sarı-lacivertli"),
+    "besiktas": ("beşiktaş", "besiktas", "kara kartal", "siyah-beyazlı", "tüpraş stadyumu", "vodafone park", "inönü"),
+    "trabzonspor": ("trabzonspor", "bordo-mavili", "papara park", "şenol güneş", "akyazı"),
+    "milli_takim": ("milli takım", "ay-yıldız", "a milli", "montella", "arda güler", "kenan yıldız", "hakan çalhanoğlu", "euro 2028", "dünya kupası"),
 }
 
 _HIGH_VIRAL_KW = (
