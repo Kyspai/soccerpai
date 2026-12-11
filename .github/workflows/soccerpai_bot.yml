@@ -6,12 +6,12 @@ on:
     - cron: "30 9 * * *"
     # 2) 17:30 TR -> Maç Önü / Muhtemel 11 & Taktik
     - cron: "30 14 * * *"
-    # 3) 22:30 TR -> Maç Sonu / Gece Futbol Özeti
+    # 3) 22:30 TR -> "Bu Oyuncu Şu An Ne Yapıyor?" (Süper Lig Nostalji)
     - cron: "30 19 * * *"
   workflow_dispatch:
     inputs:
       slot_mode:
-        description: "Yayın Slotu (auto / transfer / matchday / night)"
+        description: "Yayın Slotu (auto / transfer / matchday / nostalgia)"
         required: false
         default: "auto"
         type: choice
@@ -19,7 +19,12 @@ on:
           - "auto"
           - "transfer"
           - "matchday"
-          - "night"
+          - "nostalgia"
+      forced_player:
+        description: "Nostalji testi için belirli oyuncu adı (ör. Ryan Babel)"
+        required: false
+        default: ""
+        type: string
       dry_run:
         description: "Test modu (true = yüklemez, indirilebilir örnek video üretir)"
         required: false
@@ -69,6 +74,7 @@ jobs:
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
           SLOT_MODE: ${{ github.event.inputs.slot_mode || 'auto' }}
+          FORCED_PLAYER: ${{ github.event.inputs.forced_player || '' }}
           DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
         run: python bot.py
 
