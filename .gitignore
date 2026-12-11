@@ -1,0 +1,6 @@
+.env
+__pycache__/
+*.pyc
+tmp_work/
+output_videos/
+assets/*.mp4
