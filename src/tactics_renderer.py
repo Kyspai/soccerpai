@@ -179,10 +179,19 @@ def _render_stat_bars(data: dict, primary: str, secondary: str, club_name: str, 
     bar_fill = primary if light_paper else secondary
     val_col = primary if light_paper else secondary
     bars_html = ""
-    for r in rows[:4]:
-        lbl = _esc(r.get("label") or "Veri")
-        val = _esc(r.get("value") or "")
-        pct = max(16, min(100, int(r.get("pct") or 70)))
+    for i, r in enumerate(rows[:4]):
+        if isinstance(r, dict):
+            lbl = _esc(r.get("label") or r.get("name") or f"Veri {i+1}")
+            val = _esc(r.get("value") or "")
+            raw_pct = r.get("pct") or r.get("percent") or 72
+            try:
+                pct = max(16, min(100, int(str(raw_pct).replace("%", "").strip() or 72)))
+            except ValueError:
+                pct = 72
+        else:
+            lbl = _esc(str(r))
+            val = ""
+            pct = max(40, 88 - i * 14)
         bars_html += f"""
         <div style="margin-bottom:36px;">
           <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:12px;">
@@ -246,9 +255,13 @@ def _render_timeline(data: dict, primary: str, secondary: str, club_name: str, i
             {"tag": "03", "text": "Son karar bu hafta açıklanıyor"},
         ]
     items_html = ""
-    for st in steps[:4]:
-        tag = _esc(st.get("tag") or "NOT")
-        txt = _esc(st.get("text") or "")
+    for i, st in enumerate(steps[:4], start=1):
+        if isinstance(st, dict):
+            tag = _esc(st.get("tag") or f"0{i}")
+            txt = _esc(st.get("text") or st.get("label") or "")
+        else:
+            tag = f"0{i}"
+            txt = _esc(str(st))
         items_html += f"""
         <div style="display:flex; gap:26px; align-items:baseline; padding:26px 0; border-bottom:1px solid #282D38;">
           <div class="mono" style="min-width:140px; font-size:24px; font-weight:800; color:{secondary};">{tag}</div>
@@ -279,10 +292,15 @@ def _render_career_journey(data: dict, primary: str, secondary: str, club_name: 
         ]
     yr_col = primary if primary not in ("#111317", "#0A1F44") else "#B91C1C"
     rows_html = ""
-    for st in stops[:5]:
-        yr = _esc(st.get("year") or "DÖNEM")
-        clb = _esc(st.get("club") or "")
-        note = _esc(st.get("note") or "")
+    for i, st in enumerate(stops[:5], start=1):
+        if isinstance(st, dict):
+            yr = _esc(st.get("year") or st.get("period") or f"0{i}")
+            clb = _esc(st.get("club") or st.get("team") or "")
+            note = _esc(st.get("note") or st.get("text") or "")
+        else:
+            yr = f"0{i}"
+            clb = _esc(str(st))
+            note = ""
         rows_html += f"""
         <div style="display:flex; gap:26px; align-items:flex-start; padding:24px 0; border-bottom:1px solid #C7C0B2;">
           <div class="mono" style="min-width:155px; font-size:24px; font-weight:800; color:{yr_col}; padding-top:6px;">{yr}</div>
