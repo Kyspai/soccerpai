@@ -96,32 +96,67 @@ def _render_hero_stat(data: dict, primary: str, secondary: str, accent: str, clu
     """
 
 
-def _render_pitch_lineup(data: dict, primary: str, secondary: str, accent: str, club_name: str) -> str:
-    formation = _esc(data.get("formation") or "4-2-3-1")
-    players = data.get("players") or []
-    if not isinstance(players, list) or len(players) < 6:
-        players = ["KALECİ", "SAĞ BEK", "STOPER", "STOPER", "SOL BEK", "ÖN LİBERO", "MERKEZ", "SAĞ KANAT", "10 NUMARA", "SOL KANAT", "FORVET"]
-    players = [str(p)[:13].upper() for p in players[:11]]
-    while len(players) < 11:
-        players.append(f"OYUNCU {len(players)+1}")
+def _clean_player_label(val: Any) -> str:
+    txt = str(val or "").strip()
+    if not txt or txt.lower() in ("none", "null", "unknown", "bilinmiyor", "?"):
+        return ""
+    return txt[:14].upper()
 
-    # 4-2-3-1 koordinatları (x%, y%)
-    coords = [
-        (50, 88),  # GK
-        (82, 71), (61, 74), (39, 74), (18, 71),  # DEF
-        (37, 54), (63, 54),  # CDM
-        (80, 35), (50, 36), (20, 35),  # AM / W
-        (50, 16),  # ST
+
+def _render_pitch_lineup(data: dict, primary: str, secondary: str, accent: str, club_name: str) -> str:
+    """
+    Sadece yapılandırılmış mevki anahtarlarıyla (gk, def[4], mid[2], att_mid[3], st) çalışır.
+    Mevkiler karıştırılmaz; eksik/eksik kadrolu veride uydurma oyuncu basmak yerine timeline kartına düşer.
+    """
+    gk = _clean_player_label(data.get("gk"))
+    def_line = [_clean_player_label(x) for x in (data.get("def") or []) if _clean_player_label(x)]
+    mid_line = [_clean_player_label(x) for x in (data.get("mid") or []) if _clean_player_label(x)]
+    att_mid = [_clean_player_label(x) for x in (data.get("att_mid") or []) if _clean_player_label(x)]
+    st = _clean_player_label(data.get("st"))
+
+    # Yapılandırılmış 11 kişi tam değilse ASLA pozisyon karıştırma veya placeholder koyma!
+    if not gk or len(def_line) != 4 or len(mid_line) != 2 or len(att_mid) != 3 or not st:
+        fallback_steps = data.get("fallback_steps")
+        if isinstance(fallback_steps, list) and fallback_steps:
+            return _render_timeline(
+                {"title": data.get("title") or "KADRO & TAKTİK PLANI", "steps": fallback_steps},
+                primary, secondary, accent, club_name,
+            )
+        return _render_hero_stat(
+            {
+                "metric": data.get("formation") or "KADRO",
+                "label": data.get("title") or f"{club_name} TAKTİK ANALİZİ",
+                "sub": "SAHA DİZİLİŞİ",
+            },
+            primary, secondary, accent, club_name,
+        )
+
+    formation = _esc(data.get("formation") or "4-2-3-1")
+    # Her pozisyon kendi koordinatı ve mevki rozetiyle kilitli: (x%, y%, rozet, isim)
+    positioned = [
+        (50, 88, "KL", gk),
+        (82, 71, "SB", def_line[0]),   # Sağ Bek
+        (61, 74, "STP", def_line[1]),  # Sağ Stoper
+        (39, 74, "STP", def_line[2]),  # Sol Stoper
+        (18, 71, "SB", def_line[3]),   # Sol Bek
+        (37, 54, "OS", mid_line[0]),   # Ön Libero / Merkez 1
+        (63, 54, "OS", mid_line[1]),   # Ön Libero / Merkez 2
+        (80, 35, "KNT", att_mid[0]),   # Sağ Kanat
+        (50, 36, "10", att_mid[1]),    # On Numara
+        (20, 35, "KNT", att_mid[2]),   # Sol Kanat
+        (50, 16, "SNT", st),           # Santrafor
     ]
+
     nodes_html = ""
-    for (x, y), name in zip(coords, players):
+    for x, y, pos_badge, name in positioned:
         nodes_html += f"""
-        <div style="position:absolute; left:{x}%; top:{y}%; transform:translate(-50%,-50%); text-align:center; width:165px;">
-          <div style="width:54px; height:54px; margin:0 auto 6px; border-radius:50%;
+        <div style="position:absolute; left:{x}%; top:{y}%; transform:translate(-50%,-50%); text-align:center; width:175px;">
+          <div style="width:56px; height:56px; margin:0 auto 6px; border-radius:50%;
             background:linear-gradient(135deg,{primary},{secondary});
             border:3px solid #FFFFFF; box-shadow:0 6px 18px rgba(0,0,0,0.65);
-            display:flex; align-items:center; justify-content:center; font-weight:900; font-size:20px; color:#FFF;">●</div>
-          <div style="background:rgba(7,11,20,0.9); border:1px solid {secondary}99; border-radius:10px;
+            display:flex; align-items:center; justify-content:center; font-weight:900; font-size:18px; color:#FFF;
+            text-shadow:0 1px 4px rgba(0,0,0,0.8);">{_esc(pos_badge)}</div>
+          <div style="background:rgba(7,11,20,0.92); border:1.5px solid {secondary}AA; border-radius:10px;
             padding:5px 8px; font-size:20px; font-weight:800; color:#FFFFFF; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{_esc(name)}</div>
         </div>
         """
@@ -238,6 +273,66 @@ def _render_timeline(data: dict, primary: str, secondary: str, accent: str, club
     """
 
 
+def _render_career_journey(data: dict, primary: str, secondary: str, accent: str, club_name: str) -> str:
+    title = _esc(data.get("title") or "KARİYER YOLCULUĞU")
+    stops = data.get("stops") or []
+    if not isinstance(stops, list) or not stops:
+        stops = [
+            {"year": "BAŞLANGIÇ", "club": "AVRUPA ÇIKIŞI", "note": "İlk büyük sıçrama"},
+            {"year": "SÜPER LİG", "club": club_name, "note": "Taraftarın hafızasına kazındı"},
+            {"year": "SONRA", "club": "YENİ MACERA", "note": "Farklı ligler ve deneyimler"},
+            {"year": "ŞİMDİ", "club": "GÜNCEL DURUM", "note": "Futbol sonrası yeni hayat"},
+        ]
+    nodes_html = ""
+    for i, st in enumerate(stops[:5]):
+        yr = _esc(st.get("year") or "DÖNEM")
+        clb = _esc(st.get("club") or "")
+        note = _esc(st.get("note") or "")
+        arrow = "" if i == len(stops[:5]) - 1 else f'<div style="text-align:center; font-size:28px; color:{accent}; margin:6px 0;">▼</div>'
+        nodes_html += f"""
+        <div style="display:flex; align-items:center; gap:22px; background:rgba(15,23,42,0.88);
+          border:2px solid {secondary}88; border-radius:20px; padding:18px 24px;">
+          <div style="min-width:140px; padding:10px 14px; border-radius:12px;
+            background:linear-gradient(135deg,{primary},{secondary}); color:#FFFFFF;
+            font-size:24px; font-weight:900; text-align:center; text-shadow:0 2px 6px rgba(0,0,0,0.6);">{yr}</div>
+          <div style="flex:1;">
+            <div style="font-size:32px; font-weight:900; color:#FFFFFF;">{clb}</div>
+            <div style="font-size:24px; font-weight:600; color:#CBD5E1; margin-top:4px;">{note}</div>
+          </div>
+        </div>
+        {arrow}
+        """
+    return f"""
+    <div class="safe-stage">
+      <div class="club-pill"><span class="dot"></span>{title}</div>
+      <div class="glass-card" style="padding:36px 34px;">
+        {nodes_html}
+      </div>
+    </div>
+    """
+
+
+def _render_where_now(data: dict, primary: str, secondary: str, accent: str, club_name: str) -> str:
+    player = _esc(data.get("player") or club_name)
+    headline = _esc(data.get("headline") or "ŞİMDİ NE YAPIYOR?")
+    status = _esc(data.get("status") or "Güncel kariyerine yeni rolünde devam ediyor.")
+    year_badge = _esc(data.get("year") or "2026 GÜNCEL")
+    return f"""
+    <div class="safe-stage">
+      <div class="club-pill"><span class="dot"></span>ŞİMDİ NE YAPIYOR? · {year_badge}</div>
+      <div class="glass-card" style="text-align:center; padding:66px 42px; border-top:8px solid {accent};
+        background:radial-gradient(circle at 50% 0%, {primary}99 0%, rgba(10,16,30,0.92) 70%);">
+        <div style="display:inline-block; padding:10px 26px; border-radius:999px; background:{accent}; color:#070B14;
+          font-size:26px; font-weight:900; letter-spacing:2px; margin-bottom:28px;">{player}</div>
+        <div style="font-size:66px; font-weight:900; line-height:1.12; color:{secondary};
+          text-shadow:0 0 38px {primary}; margin-bottom:30px;">{headline}</div>
+        <div style="height:5px; width:180px; background:linear-gradient(90deg,{primary},{accent}); margin:0 auto 30px; border-radius:99px;"></div>
+        <div style="font-size:36px; font-weight:700; line-height:1.35; color:#F8FAFC;">{status}</div>
+      </div>
+    </div>
+    """
+
+
 def _render_poll_debate(data: dict, primary: str, secondary: str, accent: str, club_name: str) -> str:
     question = _esc(data.get("question") or "SENİN TERCİHİN HANGİSİ?")
     opt_a = _esc(data.get("option_a") or "EVET / DOĞRU")
@@ -308,6 +403,10 @@ def render_broadcast_frames(scene_specs: list[dict], club_key: str, work_dir: Pa
                     inner = _render_vs_compare(data, primary, secondary, accent, club_name)
                 elif layout == "timeline":
                     inner = _render_timeline(data, primary, secondary, accent, club_name)
+                elif layout == "career_journey":
+                    inner = _render_career_journey(data, primary, secondary, accent, club_name)
+                elif layout == "where_now":
+                    inner = _render_where_now(data, primary, secondary, accent, club_name)
                 elif layout == "poll_debate":
                     inner = _render_poll_debate(data, primary, secondary, accent, club_name)
                 else:
