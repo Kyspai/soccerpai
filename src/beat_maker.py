@@ -1,7 +1,7 @@
 """
 SoccerPai — %100 Telifsiz Melankolik Boombap (Sagopa Tarzı) Arka Plan Beat Motoru
 
-1. Eğer `assets/beats/` klasöründe özel telifsiz MP3/WAV/M4A beat dosyaları varsa `seed`'e göre seçer.
+1. Eğer `assets/beats/` klasöründe özel telifsiz MP3/WAV/M4A/OGG beat dosyaları varsa `seed`'e göre seçer.
 2. Yoksa (veya bulutta ilk çalışmada) %100 özgün, sıfır telif riskli 88 BPM melankolik
    old-school lo-fi boombap enstrümantal (minör Rhodes akorları + vinil çıtırtısı + derin kick/snare + sub-bass)
    üretir ve FFmpeg ile sıcak lo-fi EQ'dan geçirir.
@@ -125,7 +125,7 @@ def get_background_beat(work_dir: Path, duration_sec: float, seed: int = 0) -> P
     """
     if BEATS_DIR.exists():
         custom = sorted(
-            [p for p in BEATS_DIR.iterdir() if p.suffix.lower() in (".mp3", ".wav", ".m4a")]
+            [p for p in BEATS_DIR.iterdir() if p.suffix.lower() in (".mp3", ".wav", ".m4a", ".ogg")]
         )
         if custom:
             chosen = custom[seed % len(custom)]
