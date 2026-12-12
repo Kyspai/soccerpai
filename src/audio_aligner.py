@@ -148,18 +148,34 @@ def align_spoken_words(
             slice_span = max(0.3, slice_en - slice_st)
 
             prev_w_end = raw_st
+            n_words = max(1, len(words))
+            m_seg = len(seg_slice)
             for wi, w in enumerate(words):
-                if len(seg_slice) == len(words):
+                if m_seg == n_words:
                     _, wst_raw, wen_raw = seg_slice[wi]
                 else:
-                    pos = int(round((wi / float(max(1, len(words)))) * len(seg_slice)))
-                    pos = min(len(seg_slice) - 1, pos)
-                    _, wst_raw, wen_raw = seg_slice[pos]
-                    # Ağırlıklı iç enterpolasyon
-                    frac_a = wi / float(max(1, len(words)))
-                    frac_b = (wi + 1) / float(max(1, len(words)))
-                    wst_raw = slice_st + frac_a * slice_span
-                    wen_raw = slice_st + frac_b * slice_span
+                    # Gerçek Whisper kelime sınırlarını ve duraklamaları koruyarak
+                    # [wi/n, (wi+1)/n] aralığını seg_slice üzerine monotonik oransal haritala
+                    pos_a = (wi / float(n_words)) * m_seg
+                    pos_b = ((wi + 1) / float(n_words)) * m_seg
+
+                    idx_a = min(m_seg - 1, int(pos_a))
+                    frac_a = pos_a - int(pos_a)
+                    _, tok_st_a, tok_en_a = seg_slice[idx_a]
+                    wst_raw = tok_st_a + frac_a * (tok_en_a - tok_st_a)
+
+                    if pos_b >= m_seg:
+                        wen_raw = seg_slice[-1][2]
+                    else:
+                        idx_b = min(m_seg - 1, int(pos_b))
+                        frac_b = pos_b - int(pos_b)
+                        if frac_b <= 1e-6 and idx_b > 0:
+                            wen_raw = seg_slice[idx_b - 1][2]
+                        else:
+                            _, tok_st_b, tok_en_b = seg_slice[idx_b]
+                            wen_raw = tok_st_b + frac_b * (tok_en_b - tok_st_b)
+
+                    wen_raw = max(wst_raw + 0.02, wen_raw)
 
                 # Whisper aralığını (raw_st..en) sınırına hizala
                 rel_a = max(0.0, min(1.0, (wst_raw - slice_st) / slice_span))
