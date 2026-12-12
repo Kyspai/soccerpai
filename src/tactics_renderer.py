@@ -364,7 +364,7 @@ def _render_poll_debate(data: dict, primary: str, secondary: str, club_name: str
           <span style="font-size:36px; font-weight:800; color:#F4F1EA;">{opt_b}</span>
         </div>
       </div>
-      <div class="mono" style="margin-top:36px; font-size:24px; font-weight:700; color:{secondary};">CEVABINI YORUMLARA BIRAK →</div>
+      <div class="mono" style="margin-top:36px; font-size:24px; font-weight:700; color:{secondary};">TARAFINI SEÇ · YORUMDA YAZ →</div>
     </div>
     """
 
