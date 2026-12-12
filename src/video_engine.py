@@ -314,7 +314,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     events: list[str] = []
     total_dur = sum(s.duration_sec for s in scenes)
-    events.append(f"Dialogue: 2,{_ass_time(0)},{_ass_time(total_dur)},Brand,,0,0,0,,SOCCERPAI  //  @SOCCERPAI")
+    events.append(f"Dialogue: 2,{_ass_time(0)},{_ass_time(total_dur)},Brand,,0,0,0,,SOCCERPAI  //  @SOCCERPAITR")
 
     cursor = 0.0
     for sc in scenes:
