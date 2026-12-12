@@ -8,9 +8,11 @@ Rastgele/alakasız fotoğrafları ve AI karikatürlerini önlemek için:
 - Yatay/kare fotoğrafları 1620x2880 (1.5x supersampled) 9:16 editoryal çerçeveye kırpmadan yerleştirir.
 """
 
+import html
 import io
 import logging
 import os
+import re
 from pathlib import Path
 from typing import Optional
 
@@ -99,15 +101,28 @@ def _is_valid_editorial_title(title: str, required_terms: list[str]) -> bool:
     return any(term.lower() in low for term in required_terms)
 
 
+def _format_wikimedia_attribution(extmeta: dict) -> str:
+    raw_artist = str((extmeta.get("Artist") or {}).get("value") or "")
+    artist = html.unescape(re.sub(r"<[^>]+>", " ", raw_artist))
+    artist = re.sub(r"\s+", " ", artist).strip()
+    if len(artist) > 64:
+        artist = artist[:61].rstrip() + "..."
+    if not artist:
+        artist = "Wikimedia Commons"
+    lic = str((extmeta.get("LicenseShortName") or {}).get("value") or "CC").strip()
+    return f"Fotoğraf: {artist} ({lic}) / Wikimedia Commons"
+
+
 def fetch_wikimedia_verified_photo(
     queries: list[str],
     required_terms: list[str],
     out_img: Path,
     used_urls: set[str],
-) -> Optional[Path]:
+) -> Optional[tuple[Path, str]]:
     """
     Wikimedia Commons üzerinden başlığı doğrulanmış gerçek HD fotoğraf indirir.
     Yalnızca JPEG/PNG, >=700x400, >35KB ve required_terms içeren gerçek fotoğrafları kabul eder.
+    `(out_img, attribution_str)` çifti döndürür.
     """
     for query in queries:
         try:
@@ -121,7 +136,7 @@ def fetch_wikimedia_verified_photo(
                     "gsrsearch": f"{query} filetype:bitmap",
                     "gsrlimit": 12,
                     "prop": "imageinfo",
-                    "iiprop": "url|size|mime",
+                    "iiprop": "url|size|mime|extmetadata",
                     "iiurlwidth": 1400,
                     "format": "json",
                 },
@@ -141,6 +156,10 @@ def fetch_wikimedia_verified_photo(
                 mime = (info.get("mime") or "").lower()
                 if mime not in ("image/jpeg", "image/png"):
                     continue
+                extmeta = info.get("extmetadata") or {}
+                lic_low = str((extmeta.get("LicenseShortName") or {}).get("value") or "").lower()
+                if any(bad in lic_low for bad in ("-nc", "by-nc", "-nd", "by-nd", "non-free", "fair use")):
+                    continue
                 img_url = info.get("thumburl") or info.get("url")
                 if not img_url or img_url in used_urls:
                     continue
@@ -150,6 +169,7 @@ def fetch_wikimedia_verified_photo(
                     if im.size[0] >= 700 and im.size[1] >= 400:
                         im.convert("RGB").save(out_img, format="PNG")
                         used_urls.add(img_url)
+                        attribution = _format_wikimedia_attribution(extmeta)
                         logger.info(
                             "Doğrulanmış Wikimedia fotoğrafı (%s) -> %s (%dx%d)",
                             query,
@@ -157,7 +177,7 @@ def fetch_wikimedia_verified_photo(
                             im.size[0],
                             im.size[1],
                         )
-                        return out_img
+                        return out_img, attribution
         except Exception as exc:
             logger.debug("Wikimedia fotoğraf araması hatası (%s): %s", query, exc)
     return None
@@ -204,14 +224,14 @@ def fetch_club_stadium_photos(
     work_dir: Path,
     count: int = 3,
     used_urls: Optional[set[str]] = None,
-) -> list[Path]:
-    """Kulüp temasına göre en fazla `count` adet gerçek stadyum/atmosfer fotoğrafı toplar."""
+) -> list[tuple[Path, str]]:
+    """Kulüp temasına göre en fazla `count` adet gerçek stadyum/atmosfer fotoğrafı `(path, attribution)` toplar."""
     if used_urls is None:
         used_urls = set()
     queries = CLUB_STADIUM_QUERIES.get(club_key, CLUB_STADIUM_QUERIES["default"])
     required = CLUB_STADIUM_REQUIRED_TERMS.get(club_key, CLUB_STADIUM_REQUIRED_TERMS["default"])
 
-    photos: list[Path] = []
+    photos: list[tuple[Path, str]] = []
     for idx in range(count):
         out_img = work_dir / f"stadium_{club_key}_{idx:02d}.png"
         got = fetch_wikimedia_verified_photo(queries, required, out_img, used_urls)
@@ -224,7 +244,9 @@ def fetch_club_stadium_photos(
                 used_urls,
             )
         if not got and PEXELS_API_KEY:
-            got = fetch_pexels_football_photo(f"{club_key} football stadium", out_img, used_urls)
+            px_got = fetch_pexels_football_photo(f"{club_key} football stadium", out_img, used_urls)
+            if px_got:
+                got = (px_got, "Fotoğraf: Pexels (Free to Use)")
         if got:
             photos.append(got)
         else:
@@ -248,55 +270,51 @@ def prepare_wide_editorial_frame(
     accent_hex: str = "#F59E0B",
 ) -> Path:
     """
-    Gerçek fotoğrafları kırpıp bozmadan 1620x2880 (1.5x supersampled) 9:16
-    keskin kenarlı editoryal spor dergisi plakasına yerleştirir:
+    TÜM gerçek fotoğrafları (dikey portre dahil!) yüz/alın kesilmeden 1620x2880 (1.5x supersampled)
+    9:16 keskin kenarlı editoryal spor dergisi plakasına yerleştirir:
     - Arkada koyu mat (%22 parlaklık) bulanık atmosfer zemini
-    - Ortada fotoğrafın TAMAMI (0px mimari köşe, ince #F4F1EA + kulüp rengi hairline)
+    - Ortada üst drawbox (y=0..458) ve alt altyazı bandından (y=2205..2880) tamamen izole
+      güvenli orta pencere (y=495..2175, yani 1080x1920'de y=330..1450) içinde 0px mimari çerçeve.
     """
     cw, ch = 1620, 2880
     im = Image.open(src_img).convert("RGB")
     im = ImageEnhance.Contrast(im).enhance(1.06)
     iw, ih = im.size
-    aspect = iw / float(max(1, ih))
     accent_rgb = _parse_hex_rgb(accent_hex)
 
-    if aspect >= 0.78:
-        scale_bg = max(cw / iw, ch / ih)
-        bg = im.resize((int(iw * scale_bg), int(ih * scale_bg)), Image.Resampling.LANCZOS)
-        left = (bg.width - cw) // 2
-        top = (bg.height - ch) // 2
-        bg = bg.crop((left, top, left + cw, top + ch))
-        bg = bg.filter(ImageFilter.GaussianBlur(radius=48))
-        bg = ImageEnhance.Brightness(bg).enhance(0.22)
+    scale_bg = max(cw / iw, ch / ih)
+    bg = im.resize((int(iw * scale_bg), int(ih * scale_bg)), Image.Resampling.LANCZOS)
+    left = (bg.width - cw) // 2
+    top = (bg.height - ch) // 2
+    bg = bg.crop((left, top, left + cw, top + ch))
+    bg = bg.filter(ImageFilter.GaussianBlur(radius=48))
+    bg = ImageEnhance.Brightness(bg).enhance(0.22)
 
-        max_fw = int(cw * 0.90)
-        max_fh = int(ch * 0.54)
-        fit_scale = min(max_fw / iw, max_fh / ih)
-        fw, fh = max(1, int(iw * fit_scale)), max(1, int(ih * fit_scale))
-        fg = im.resize((fw, fh), Image.Resampling.LANCZOS)
+    # Güvenli orta pencere: 1620x2880'de y=495..2175 (1080x1920'de y=330..1450) -> sıfır yüz/alın kırpması!
+    safe_top = 495
+    safe_bottom = 2175
+    safe_h = safe_bottom - safe_top
+    max_fw = int(cw * 0.90)
+    max_fh = safe_h - 40  # çerçeve payı dahil (üst/alt 20px)
+    fit_scale = min(max_fw / iw, max_fh / ih)
+    fw, fh = max(1, int(iw * fit_scale)), max(1, int(ih * fit_scale))
+    fg = im.resize((fw, fh), Image.Resampling.LANCZOS)
 
-        px = (cw - fw) // 2
-        py = int(ch * 0.47) - fh // 2
+    px = (cw - fw) // 2
+    py = safe_top + (safe_h - fh) // 2
 
-        draw = ImageDraw.Draw(bg)
-        # Keskin 0px mimari baskı çerçevesi + kulüp renginde sol/alt vurgu şeridi
-        draw.rectangle(
-            [(px - 10, py - 10), (px + fw + 10, py + fh + 10)],
-            fill=(14, 16, 20),
-            outline=(244, 241, 234),
-            width=2,
-        )
-        draw.rectangle(
-            [(px - 10, py - 10), (px + 2, py + fh + 10)],
-            fill=accent_rgb,
-        )
-        bg.paste(fg, (px, py))
-        bg.save(out_img, format="PNG")
-    else:
-        scale = max(cw / iw, ch / ih)
-        rs = im.resize((int(iw * scale), int(ih * scale)), Image.Resampling.LANCZOS)
-        left = (rs.width - cw) // 2
-        top = (rs.height - ch) // 2
-        rs.crop((left, top, left + cw, top + ch)).save(out_img, format="PNG")
-
+    draw = ImageDraw.Draw(bg)
+    # Keskin 0px mimari baskı çerçevesi + kulüp renginde sol vurgu şeridi
+    draw.rectangle(
+        [(px - 10, py - 10), (px + fw + 10, py + fh + 10)],
+        fill=(14, 16, 20),
+        outline=(244, 241, 234),
+        width=2,
+    )
+    draw.rectangle(
+        [(px - 10, py - 10), (px + 2, py + fh + 10)],
+        fill=accent_rgb,
+    )
+    bg.paste(fg, (px, py))
+    bg.save(out_img, format="PNG")
     return out_img
