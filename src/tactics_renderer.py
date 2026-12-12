@@ -374,7 +374,7 @@ def _render_outro_cta(primary: str, secondary: str) -> str:
     <div class="stage">
       <div class="kicker-row">
         <span class="kicker-accent">GÜNLÜK FUTBOL ARŞİVİ</span>
-        <span>@SOCCERPAI</span>
+        <span>@SOCCERPAITR</span>
       </div>
       <div class="serif-display" style="font-size:108px; letter-spacing:-3px; margin-bottom:20px;">
         SOCCER<span style="color:{secondary};">PAI</span>
@@ -385,7 +385,7 @@ def _render_outro_cta(primary: str, secondary: str) -> str:
       <div style="display:inline-flex; align-items:center; gap:22px; padding:24px 36px;
         border:2px solid #F4F1EA; background:#15181F; width:fit-content;">
         <span class="mono" style="font-size:28px; font-weight:800; color:#F4F1EA;">ABONE OL &amp; TAKİP ET</span>
-        <span class="mono" style="font-size:28px; font-weight:800; color:{secondary};">@SOCCERPAI</span>
+        <span class="mono" style="font-size:28px; font-weight:800; color:{secondary};">@SOCCERPAITR</span>
       </div>
     </div>
     """
