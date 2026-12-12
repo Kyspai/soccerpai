@@ -2,12 +2,12 @@ name: SoccerPai Shorts & Reels Otomasyonu
 
 on:
   schedule:
-    # 1) 12:30 TR -> Güncel Transfer & Kulüp Gündemi
-    - cron: "30 9 * * *"
-    # 2) 17:30 TR -> Maç Önü / Kulüp Gündemi & Taktik
-    - cron: "30 14 * * *"
-    # 3) 22:30 TR -> "Bu Oyuncu Şu An Ne Yapıyor?" Süper Lig Nostalji
-    - cron: "30 19 * * *"
+    # 1) 12:12 TR -> Güncel Transfer & Kulüp Gündemi (:30 çarpışmasını önlemek için kaydırıldı)
+    - cron: "12 9 * * *"
+    # 2) 17:12 TR -> Maç Önü / Kulüp Gündemi & Taktik
+    - cron: "12 14 * * *"
+    # 3) 22:12 TR -> "Bu Oyuncu Şu An Ne Yapıyor?" Süper Lig Nostalji
+    - cron: "12 19 * * *"
   workflow_dispatch:
     inputs:
       slot_mode:
@@ -61,6 +61,16 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
 
+      - name: Playwright Chromium ve HuggingFace Whisper önbelleği
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/huggingface
+          key: ${{ runner.os }}-pw-hf-${{ hashFiles('requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pw-hf-
+
       - name: Python bağımlılıklarını ve Playwright Chromium'u kur
         run: |
           pip install -r requirements.txt
@@ -98,7 +108,7 @@ jobs:
           gh release view latest-short >/dev/null 2>&1 || gh release create latest-short --title "Latest SoccerPai Video" --notes "Rolling public video asset for Instagram Reels Graph API"
           gh release upload latest-short "$MP4" --clobber
           PUBLIC_URL="https://github.com/${{ github.repository }}/releases/download/latest-short/${FNAME}"
-          python -c "import json, pathlib; from src.instagram_uploader import upload_instagram_reel; meta = json.loads(pathlib.Path('output_videos/latest_meta.json').read_text(encoding='utf-8')); upload_instagram_reel('$PUBLIC_URL', meta['caption'])"
+          python -c "import json, pathlib, sys; from src.instagram_uploader import upload_instagram_reel; meta = json.loads(pathlib.Path('output_videos/latest_meta.json').read_text(encoding='utf-8')); res = upload_instagram_reel('$PUBLIC_URL', meta['caption']); print('IG Reels yayınlandı:', res) if res else (print('::error::Instagram Reels yüklemesi başarısız oldu! (upload_instagram_reel None döndürdü)'), sys.exit(1))"
 
       - name: Örnek videoyu artifact olarak yükle
         if: always()
