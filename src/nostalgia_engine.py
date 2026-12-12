@@ -7,6 +7,7 @@ SoccerPai — "Bu Oyuncu Şu An Ne Yapıyor?" (Süper Lig Nostalji & Efsaneler M
 3. Gemini senaryo motoruna tam biyografik kaynak paketi sunar.
 """
 
+import html
 import io
 import logging
 import re
@@ -215,10 +216,24 @@ def _is_safe_commons_license(extmeta: dict) -> tuple[bool, str]:
     return allowed, short_name or lic_code
 
 
-def fetch_verified_player_photos(player_name: str, work_dir: Path, max_photos: int = 3) -> list[Path]:
+def _format_commons_attribution(extmeta: dict, lic_label: str) -> str:
+    """Wikimedia Commons extmetadata'dan temiz CC atıf satırı üretir."""
+    raw_artist = str((extmeta.get("Artist") or {}).get("value") or "")
+    artist = html.unescape(re.sub(r"<[^>]+>", " ", raw_artist))
+    artist = re.sub(r"\s+", " ", artist).strip()
+    if len(artist) > 64:
+        artist = artist[:61].rstrip() + "..."
+    if not artist:
+        artist = "Wikimedia Commons"
+    lic = lic_label.strip() or "CC"
+    return f"Fotoğraf: {artist} ({lic}) / Wikimedia Commons"
+
+
+def fetch_verified_player_photos(player_name: str, work_dir: Path, max_photos: int = 3) -> list[tuple[Path, str]]:
     """
     Wikimedia Commons'tan YALNIZCA dosya başlığında oyuncunun soyadını/adını taşıyan
     ve lisansı CC0 / Public Domain / CC-BY (NC/ND hariç) olarak doğrulanan gerçek HD fotoğrafları indirir.
+    Her öğe `(photo_path, attribution_str)` çifti olarak döner.
     """
     surname = re.sub(r"[^a-z]", "", _normalize_ascii(player_name.split()[-1]))
     if len(surname) < 3:
@@ -229,7 +244,7 @@ def fetch_verified_player_photos(player_name: str, work_dir: Path, max_photos: i
     if ascii_name != player_name.lower():
         search_queries.append(ascii_name)
 
-    saved: list[Path] = []
+    saved: list[tuple[Path, str]] = []
     used: set[str] = set()
     try:
         for query_name in search_queries:
@@ -265,7 +280,8 @@ def fetch_verified_player_photos(player_name: str, work_dir: Path, max_photos: i
                 info = infos[0]
                 if (info.get("mime") or "").lower() not in ("image/jpeg", "image/png"):
                     continue
-                ok_lic, lic_label = _is_safe_commons_license(info.get("extmetadata") or {})
+                extmeta = info.get("extmetadata") or {}
+                ok_lic, lic_label = _is_safe_commons_license(extmeta)
                 if not ok_lic:
                     logger.debug("Güvensiz/kısıtlı lisans reddedildi (%s): %s [%s]", player_name, title_raw[:50], lic_label)
                     continue
@@ -280,12 +296,14 @@ def fetch_verified_player_photos(player_name: str, work_dir: Path, max_photos: i
                             out = work_dir / f"player_photo_{len(saved):02d}.png"
                             im.save(out, format="PNG")
                             used.add(url)
-                            saved.append(out)
+                            attribution = _format_commons_attribution(extmeta, lic_label)
+                            saved.append((out, attribution))
                             logger.info(
-                                "Doğrulanmış oyuncu fotoğrafı indirildi (%s, lisans=%s): %s",
+                                "Doğrulanmış oyuncu fotoğrafı indirildi (%s, lisans=%s): %s | %s",
                                 player_name,
                                 lic_label,
                                 title_raw[:60],
+                                attribution,
                             )
                             if len(saved) >= max_photos:
                                 break
