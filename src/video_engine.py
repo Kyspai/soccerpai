@@ -56,16 +56,19 @@ ZORUNLU KURALLAR:
      `{"formation": "4-2-3-1", "gk": "Kaleci", "def": ["SağBek", "Stoper1", "Stoper2", "SolBek"], "mid": ["ÖnLibero1", "ÖnLibero2"], "att_mid": ["SağKanat", "10Numara", "SolKanat"], "st": "Santrafor"}`
    - Asla santraforu stopere, stoperi kanada yazma! Kadro listesi yoksa `pitch_lineup` yerine `timeline` veya `real_photo` kullan.
 6. YOUTUBE BAŞLIĞI (`youtube_title`): Max 55 karakter + " #Shorts" (kulüp/oyuncu adı en başta).
-7. GÖRSEL YÖNETİM (`layout` + `visual_data`):
+7. GÖRSEL YÖNETİM (`card_title` + `layout` + `visual_data`):
+   - HER sahnede MUTLAKA `"card_title": "2-4 KELİME BÜYÜK HARF BAŞLIK"` alanı olacak (ör. `"SON DAKİKA BOMBA"`, `"TAKTİK KURGU"`, `"VERİ KARNESİ"`, `"TRİBÜN KARARI"`). ASLA `"SAHNE 1"`, `"SAHNE 2"` gibi yer tutucu yazma!
    - Sahneler:
      * Sahne 1: `hero_stat` (`{"metric": "96 M€" veya "SON DAKİKA", "label": "Kısa manşet", "sub": "SÜPER LİG"}`)
      * Sahne 2, 4, 6: `real_photo` (kulübün gerçek stadyumu ve futbol atmosferi fotoğrafı; ayrıca yedek olarak `visual_data` içine `hero_stat` veya `timeline` verisi koy)
      * Sahne 3: Haber ilk 11 listesi veriyorsa `pitch_lineup`, vermiyorsa `timeline` (`{"title": "...", "steps": [{"tag": "...", "text": "..."}]}`)
      * Sahne 5: `stat_bars` (`{"title": "...", "items": [{"label": "...", "value": "...", "pct": 85}]}`)
      * Sahne 7: `vs_compare` (`{"subtitle": "...", "left_name": "...", "left_val": "...", "right_name": "...", "right_val": "..."}`)
-     * Sahne 8: `poll_debate` (`{"question": "...", "option_a": "...", "option_b": "..."}`)
+     * Sahne 8: `poll_debate` (`{"question": "...", "option_a": "...", "option_b": "..."}` — soru ve seçenekler 8. cümlenin metniyle 1:1 örtüşmeli!)
      * Sahne 9: `outro_cta` (`{}`)
-8. "AI YAZMIŞ" İŞARETLERİ YASAK: Uzun tire (—), motivasyon klişeleri yok. Sadece geçerli saf JSON döndür."""
+8. "AI YAZMIŞ" İŞARETLERİ YASAK: Uzun tire (—), motivasyon klişeleri yok.
+9. JSON ŞEMASI (sadece saf geçerli JSON döndür):
+   `{"youtube_title": "...", "youtube_description": "...", "youtube_tags": ["..."], "scenes": [{"card_title": "2-4 KELİME BAŞLIK", "sentence": "...", "layout": "...", "visual_data": {...}}]}`"""
 
 NOSTALGIA_SCRIPT_PROMPT = """Sen Türkiye'nin en çok izlenen futbol belgesel Shorts & Reels kanalı SOCCERPAI'nin "BU OYUNCU ŞU AN NE YAPIYOR?" serisi senaristisin.
 Verilen eski/kült Süper Lig futbolcusunun hikayesini ve 2026 güncel durumunu anlatan TAM 34-42 SANİYELİK 9 VURUCU CÜMLELİK dikey video senaryosu yazacaksın.
@@ -73,30 +76,34 @@ Verilen eski/kült Süper Lig futbolcusunun hikayesini ve 2026 güncel durumunu 
 ZORUNLU KURALLAR:
 1. `scenes` dizisi KESİNLİKLE tam 9 öğe içermelidir.
 2. SÜRE KİLİDİ: Her cümle (`sentence`) 6 İLE 10 KELİME arasında kısa, akıcı ve duygusal/nostaljik spor anlatımıyla yazılsın (toplam 34-42 sn).
-3. İLK YARIM SANİYE KURALI (1. Cümle):
-   - İlk kelime doğrudan oyuncunun adı ve merak kancası olsun (ör. "Ryan Babel bugünlerde bambaşka bir hayatta, biliyor musun?", "Quaresma Süper Lig'i salladıktan sonra nereye kayboldu?"). "Selam/Merhaba" YASAK!
+3. İLK 0.18 SANİYE KANCASI (1. Cümle):
+   - "Selam/Merhaba" ve "bugünlerde bambaşka bir hayatta, biliyor musun?" klişesi KESİNLİKLE YASAK!
+   - Bu oyuncuya ÖZEL, lakabına, çarpıcı kırılma anına veya 2026'daki şaşırtıcı yeni rolüne vuran özgün bir 1. cümle yaz (ilk kelimede oyuncunun adı veya lakabı gelsin).
 4. 9 CÜMLELİK HİKAYE AKIŞI (yalnızca verilen Wikipedia/güncel haber gerçeklerine dayan, bilgi uydurma):
-   - 1. cümle: "Bu oyuncu şu an ne yapıyor?" kancası.
-   - 2. cümle: Onu ilk nerede tanıdık, nasıl parladı.
-   - 3. cümle: Süper Lig'e gelişi ve taraftarı kendine nasıl bağladığı (veya beklentileri karşılayıp karşılayamadığı).
-   - 4. cümle: Türkiye'deki en unutulmaz başarısı / kırılma anı.
-   - 5. cümle: Süper Lig'den ayrıldıktan sonra hangi kulüplere gittiği (tutundu mu, düştü mü).
-   - 6. cümle: Futbolu bırakıp bırakmadığı / kariyerindeki büyük dönüşüm.
-   - 7. cümle: 2025-2026 güncel cevabı — ŞU AN TAM OLARAK NE YAPIYOR?
-   - 8. cümle: Taraftara A/B kıyas sorusu (ör. "Sence Süper Lig'de efsane miydi, yoksa abartıldı mı?").
+   - 1. cümle: Oyuncuya özel çarpıcı merak kancası.
+   - 2. cümle: Onu ilk nerede tanıdık, Avrupa/Güney Amerika çıkışı.
+   - 3. cümle: Süper Lig'e gelişi ve tribünleri nasıl ateşlediği.
+   - 4. cümle: Türkiye'deki en unutulmaz başarısı / kupa veya kırılma anı.
+   - 5. cümle: Süper Lig'den ayrıldıktan sonra gittiği büyük kulüpler ve kazandığı kupalar.
+   - 6. cümle: Futbolu bırakışı veya kariyerindeki büyük dönüşüm.
+   - 7. cümle: 2025-2026 somut güncel cevabı — HANGİ KANALDA (ör. Globo/SporTV), HANGİ KULÜPTE veya HANGİ PROJEDE? Vague/genel cümle yasak!
+   - 8. cümle: Taraftarı ikiye bölen net A/B kıyas sorusu.
    - 9. cümle: "Yarın hangi eski yıldızı anlatalım? Yorumda yaz ve SoccerPai'ye abone ol."
-5. YOUTUBE BAŞLIĞI (`youtube_title`): Max 55 karakter + " #Shorts" (ör. "Ryan Babel Şu An Ne Yapıyor? #Shorts").
-6. GÖRSEL YÖNETİM (`layout` + `visual_data`):
-   - Sahne 1: `real_photo` (oyuncunun gerçek fotoğrafı; yedek `hero_stat`: `{"metric": "NE YAPIYOR?", "label": "OYUNCU ADI", "sub": "SÜPER LİG NOSTALJİ"}`)
-   - Sahne 2: `hero_stat` (`{"metric": "ÇIKIŞ", "label": "Kısa kariyer başlangıcı", "sub": "İLK SAHNE"}`)
-   - Sahne 3: `real_photo` (oyuncu / stadyum fotoğrafı)
-   - Sahne 4: `stat_bars` (`{"title": "SÜPER LİG KARNESİ", "items": [...]}`)
-   - Sahne 5: `career_journey` (`{"title": "SÜPER LİG SONRASI", "stops": [{"year": "...", "club": "...", "note": "..."}]}`)
-   - Sahne 6: `real_photo` (stadyum / oyuncu fotoğrafı)
-   - Sahne 7: `where_now` (`{"player": "OYUNCU", "year": "2026 GÜNCEL", "headline": "ŞİMDİ NE YAPIYOR?", "status": "Net güncel durum özeti"}`)
-   - Sahne 8: `poll_debate` (`{"question": "...", "option_a": "EFSANE", "option_b": "ABARTILDI"}`)
-   - Sahne 9: `outro_cta` (`{}`)
-7. Sadece geçerli saf JSON döndür (uzun tire `—` kullanma)."""
+5. YOUTUBE BAŞLIĞI (`youtube_title`): Max 55 karakter + " #Shorts" (ör. "Felipe Melo Şu An Ne Yapıyor? #Shorts").
+6. GÖRSEL YÖNETİM (`card_title` + `layout` + `visual_data`):
+   - HER sahnede MUTLAKA `"card_title": "2-4 KELİME BÜYÜK HARF BAŞLIK"` alanı olacak (ör. `"PİTBULL ŞİMDİ NEREDE?"`, `"AVRUPA ÇIKIŞI"`, `"GALATASARAY YILLARI"`, `"SÜPER LİG KARNESİ"`, `"SÜPER LİG SONRASI"`, `"FUTBOLA VEDA"`, `"2026 GÜNCEL ROLÜ"`, `"TRİBÜN KARARI"`, `"SOCCERPAI ARŞİV"`). ASLA `"SAHNE 1"`, `"SAHNE 2"` yazma!
+   - Sahneler:
+     * Sahne 1: `real_photo` (oyuncunun gerçek fotoğrafı; yedek `hero_stat`: `{"metric": "NE YAPIYOR?", "label": "OYUNCU ADI", "sub": "SÜPER LİG NOSTALJİ"}`)
+     * Sahne 2: `hero_stat` (`{"metric": "ÇIKIŞ", "label": "Kısa kariyer başlangıcı", "sub": "İLK SAHNE"}`)
+     * Sahne 3: `real_photo` (oyuncu / stadyum fotoğrafı)
+     * Sahne 4: `stat_bars` (`{"title": "SÜPER LİG KARNESİ", "items": [{"label": "Süper Lig Maçı", "value": "154 Maç", "pct": 90}, {"label": "Toplam Kupa", "value": "8 Kupa", "pct": 80}, {"label": "Şampiyonluk", "value": "3 Kupa", "pct": 75}]}` — her satırda `label`, `value` ve `pct` DOLU olacak!)
+     * Sahne 5: `career_journey` (`{"title": "SÜPER LİG SONRASI", "stops": [{"year": "...", "club": "...", "note": "..."}, ...]}` — KESİNLİKLE EN AZ 4 DURAK (`stops` >= 4 öğe) içerecek, kaynakta geçen tüm büyük kulüpleri ve kupaları kapsayacak!)
+     * Sahne 6: `real_photo` (oyuncu / stadyum fotoğrafı)
+     * Sahne 7: `where_now` (`{"player": "OYUNCU", "year": "2026 GÜNCEL", "headline": "Somut rol/kanal/kulüp", "status": "Kaynakta geçen somut kanal/kulüp/proje detayı"}`)
+     * Sahne 8: `poll_debate` (`{"question": "...", "option_a": "...", "option_b": "..."}` — `question`, `option_a` ve `option_b` Sahne 8'in seslendirilen `sentence` metniyle 1:1 AYNI soruyu ve iki seçeneği yansıtacak!)
+     * Sahne 9: `outro_cta` (`{}`)
+7. Sadece geçerli saf JSON döndür (uzun tire `—` kullanma):
+   `{"youtube_title": "...", "youtube_description": "...", "youtube_tags": ["..."], "scenes": [{"card_title": "2-4 KELİME BAŞLIK", "sentence": "...", "layout": "...", "visual_data": {...}}]}`"""
 
 
 @dataclass
@@ -319,10 +326,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     cursor = 0.0
     for sc in scenes:
         st, en = cursor, cursor + sc.duration_sec
-        spring = r"{\fscx0\fscy0\t(0,170,\fscx114\fscy114)\t(170,290,\fscx97\fscy97)\t(290,380,\fscx100\fscy100)}"
-        events.append(
-            f"Dialogue: 2,{_ass_time(st)},{_ass_time(en)},CardTitle,,0,0,0,,{spring}{_ass_escape(sc.card_title.upper())}"
-        )
+        if sc.card_title.strip():
+            spring = r"{\fscx0\fscy0\t(0,170,\fscx114\fscy114)\t(170,290,\fscx97\fscy97)\t(290,380,\fscx100\fscy100)}"
+            events.append(
+                f"Dialogue: 2,{_ass_time(st)},{_ass_time(en)},CardTitle,,0,0,0,,{spring}{_ass_escape(sc.card_title.upper())}"
+            )
 
         # Whisper gerçek zaman damgalı anlık 3-4 kelimelik karaoke öbekleri
         w_timings = sc.word_timings
@@ -375,9 +383,9 @@ def build_football_short(
     beat_seed = sum(ord(c) for c in (nostalgia_profile.player_name if nostalgia_profile else club_key))
     beat_audio = get_background_beat(work_dir, total_dur, seed=beat_seed)
 
-    # 3) Doğrulanmış gerçek fotoğraflar havuzu (AI karikatür YASAK -> gerçek stat & oyuncu fotoğrafı)
+    # 3) Doğrulanmış gerçek fotoğraflar havuzu (AI karikatür YASAK -> gerçek stat & oyuncu fotoğrafı + CC atıf)
     used_photo_urls: set[str] = set()
-    real_photo_pool: list[Path] = []
+    real_photo_pool: list[tuple[Path, str]] = []
     if nostalgia_profile:
         real_photo_pool.extend(fetch_verified_player_photos(nostalgia_profile.player_name, work_dir, max_photos=3))
     stadium_photos = fetch_club_stadium_photos(club_key, work_dir, count=3, used_urls=used_photo_urls)
@@ -388,6 +396,7 @@ def build_football_short(
     _, _, accent_hex, _ = CLUB_THEMES.get(club_key, CLUB_THEMES["default"])
 
     scenes: list[SceneAsset] = []
+    used_attributions: list[str] = []
     photo_cursor = 0
 
     for idx, sc in enumerate(raw_scenes):
@@ -396,21 +405,28 @@ def build_football_short(
         media_path = broadcast_paths[idx]
         layout = str(sc.get("layout") or "").lower()
 
+        raw_title = str(sc.get("card_title") or "").strip()
+        if re.fullmatch(r"SAHNE\s*\d+", raw_title, flags=re.IGNORECASE):
+            raw_title = ""
+        card_title = raw_title[:34]
+
         if layout in ("real_photo", "flux_art") and idx != 8 and photo_cursor < len(real_photo_pool):
-            raw_photo = real_photo_pool[photo_cursor]
+            raw_photo, photo_attr = real_photo_pool[photo_cursor]
             photo_cursor += 1
             framed = work_dir / f"framed_photo_{idx:02d}.png"
             prepare_wide_editorial_frame(raw_photo, framed, accent_hex=accent_hex)
             media_path = framed
-            logger.info("Sahne %d/9: Doğrulanmış gerçek fotoğraf kullanıldı (%s).", idx + 1, raw_photo.name)
+            if photo_attr and photo_attr not in used_attributions:
+                used_attributions.append(photo_attr)
+            logger.info("Sahne %d/9 [%s]: Doğrulanmış gerçek fotoğraf kullanıldı (%s).", idx + 1, card_title or "-", raw_photo.name)
         else:
-            logger.info("Sahne %d/9 (%s): Playwright 2D yayın/taktik kartı hazır.", idx + 1, layout or "hero_stat")
+            logger.info("Sahne %d/9 [%s] (%s): Playwright 2D yayın/taktik kartı hazır.", idx + 1, card_title or "-", layout or "hero_stat")
 
         scenes.append(
             SceneAsset(
                 index=idx,
                 sentence=sentences[idx],
-                card_title=str(sc.get("card_title") or f"SAHNE {idx+1}").strip()[:34],
+                card_title=card_title,
                 media_path=media_path,
                 duration_sec=dur,
                 word_timings=scene_words[idx],
@@ -484,6 +500,11 @@ def build_football_short(
     if "#shorts" not in title.lower():
         title = f"{title[:88]} #Shorts"
     desc = str(script.get("youtube_description") or "Türk futbolundan anlık analizler için @SoccerPai'yi takip et! #futbol #süperlig #shorts").strip()
+    if used_attributions:
+        attr_block = "\n\nGörsel Kaynaklar:\n" + "\n".join(f"- {a}" for a in used_attributions)
+        if "Görsel Kaynaklar:" not in desc:
+            desc = f"{desc}{attr_block}"
+        logger.info("YouTube açıklamasına %d adet CC görsel atıfı eklendi.", len(used_attributions))
     tags = [str(t).strip() for t in (script.get("youtube_tags") or ["futbol", "süper lig", "shorts", "soccerpai"])][:15]
 
     logger.info("SoccerPai Shorts/Reels videosu hazır! Süre: %.1f sn -> %s", total_dur, out_mp4)
