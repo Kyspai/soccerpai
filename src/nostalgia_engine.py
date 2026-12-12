@@ -10,6 +10,7 @@ SoccerPai — "Bu Oyuncu Şu An Ne Yapıyor?" (Süper Lig Nostalji & Efsaneler M
 import io
 import logging
 import re
+import unicodedata
 import urllib.parse
 from dataclasses import dataclass
 from pathlib import Path
@@ -175,64 +176,121 @@ def research_player(player_name: str, club_key: str, super_lig_hint: str) -> Nos
     )
 
 
+def _normalize_ascii(text: str) -> str:
+    """Türkçe ve Slav/Avrupa diakritiklerini (Özil, Şükür, Krasić, Hamšík, Baroš, Gómez, Kežman) ASCII'ye indirger."""
+    tr_map = str.maketrans({"ı": "i", "İ": "i", "ł": "l", "Ł": "l", "đ": "d", "Đ": "d"})
+    decomposed = unicodedata.normalize("NFKD", text.translate(tr_map))
+    return decomposed.encode("ascii", "ignore").decode("ascii").lower()
+
+
+def _is_safe_commons_license(extmeta: dict) -> tuple[bool, str]:
+    """Yalnızca ticari kullanıma açık CC0 / Public Domain / CC-BY (NC/ND hariç) lisanslara izin verir."""
+    if not isinstance(extmeta, dict) or not extmeta:
+        return False, "missing-extmetadata"
+
+    non_free = str((extmeta.get("NonFree") or {}).get("value") or "").strip().lower()
+    if non_free == "true":
+        return False, "non-free"
+
+    short_name = str((extmeta.get("LicenseShortName") or {}).get("value") or "").strip()
+    lic_code = str((extmeta.get("License") or {}).get("value") or "").strip()
+    lic_low = f"{short_name} {lic_code}".lower()
+
+    if not lic_low.strip():
+        return False, "empty-license"
+
+    forbidden = ("-nc", "by-nc", "non-commercial", "noncommercial", "-nd", "by-nd", "no-deriv", "noderiv", "non-free", "fair use", "all rights reserved")
+    if any(tok in lic_low for tok in forbidden):
+        return False, short_name or lic_code
+
+    allowed = (
+        "cc0" in lic_low
+        or "cc-zero" in lic_low
+        or "public domain" in lic_low
+        or lic_code.lower().startswith("pd")
+        or short_name.lower().startswith("pd")
+        or "cc by" in lic_low
+        or "cc-by" in lic_low
+    )
+    return allowed, short_name or lic_code
+
+
 def fetch_verified_player_photos(player_name: str, work_dir: Path, max_photos: int = 3) -> list[Path]:
     """
     Wikimedia Commons'tan YALNIZCA dosya başlığında oyuncunun soyadını/adını taşıyan
-    gerçek HD CC-lisanslı fotoğrafları indirir (sıfır alakasız fotoğraf!).
+    ve lisansı CC0 / Public Domain / CC-BY (NC/ND hariç) olarak doğrulanan gerçek HD fotoğrafları indirir.
     """
-    surname = re.sub(r"[^a-zA-ZçğıöşüÇĞİÖŞÜ]", "", player_name.split()[-1]).lower()
+    surname = re.sub(r"[^a-z]", "", _normalize_ascii(player_name.split()[-1]))
     if len(surname) < 3:
-        surname = player_name.lower()
+        surname = re.sub(r"[^a-z]", "", _normalize_ascii(player_name))
+
+    ascii_name = _normalize_ascii(player_name)
+    search_queries = [player_name]
+    if ascii_name != player_name.lower():
+        search_queries.append(ascii_name)
 
     saved: list[Path] = []
     used: set[str] = set()
     try:
-        resp = requests.get(
-            "https://commons.wikimedia.org/w/api.php",
-            headers={"User-Agent": USER_AGENT},
-            params={
-                "action": "query",
-                "generator": "search",
-                "gsrnamespace": 6,
-                "gsrsearch": f'"{player_name}" filetype:bitmap',
-                "gsrlimit": 12,
-                "prop": "imageinfo",
-                "iiprop": "url|size|mime",
-                "iiurlwidth": 1200,
-                "format": "json",
-            },
-            timeout=15,
-        )
-        if resp.status_code != 200:
-            return []
-        pages = resp.json().get("query", {}).get("pages", {})
-        for page in pages.values():
-            title = str(page.get("title") or "").lower()
-            if surname not in title:
+        for query_name in search_queries:
+            if len(saved) >= max_photos:
+                break
+            resp = requests.get(
+                "https://commons.wikimedia.org/w/api.php",
+                headers={"User-Agent": USER_AGENT},
+                params={
+                    "action": "query",
+                    "generator": "search",
+                    "gsrnamespace": 6,
+                    "gsrsearch": f'"{query_name}" filetype:bitmap',
+                    "gsrlimit": 15,
+                    "prop": "imageinfo",
+                    "iiprop": "url|size|mime|extmetadata",
+                    "iiurlwidth": 1200,
+                    "format": "json",
+                },
+                timeout=15,
+            )
+            if resp.status_code != 200:
                 continue
-            infos = page.get("imageinfo") or []
-            if not infos:
-                continue
-            info = infos[0]
-            if (info.get("mime") or "").lower() not in ("image/jpeg", "image/png"):
-                continue
-            url = info.get("thumburl") or info.get("url")
-            if not url or url in used:
-                continue
-            try:
-                dl = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=15)
-                if dl.status_code == 200 and len(dl.content) > 25_000:
-                    im = Image.open(io.BytesIO(dl.content)).convert("RGB")
-                    if im.size[0] >= 500 and im.size[1] >= 400:
-                        out = work_dir / f"player_photo_{len(saved):02d}.png"
-                        im.save(out, format="PNG")
-                        used.add(url)
-                        saved.append(out)
-                        logger.info("Doğrulanmış oyuncu fotoğrafı indirildi (%s): %s", player_name, title[:60])
-                        if len(saved) >= max_photos:
-                            break
-            except Exception:
-                continue
+            pages = resp.json().get("query", {}).get("pages", {})
+            for page in pages.values():
+                title_raw = str(page.get("title") or "")
+                title_norm = _normalize_ascii(title_raw)
+                if surname not in title_norm:
+                    continue
+                infos = page.get("imageinfo") or []
+                if not infos:
+                    continue
+                info = infos[0]
+                if (info.get("mime") or "").lower() not in ("image/jpeg", "image/png"):
+                    continue
+                ok_lic, lic_label = _is_safe_commons_license(info.get("extmetadata") or {})
+                if not ok_lic:
+                    logger.debug("Güvensiz/kısıtlı lisans reddedildi (%s): %s [%s]", player_name, title_raw[:50], lic_label)
+                    continue
+                url = info.get("thumburl") or info.get("url")
+                if not url or url in used:
+                    continue
+                try:
+                    dl = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=15)
+                    if dl.status_code == 200 and len(dl.content) > 25_000:
+                        im = Image.open(io.BytesIO(dl.content)).convert("RGB")
+                        if im.size[0] >= 500 and im.size[1] >= 400:
+                            out = work_dir / f"player_photo_{len(saved):02d}.png"
+                            im.save(out, format="PNG")
+                            used.add(url)
+                            saved.append(out)
+                            logger.info(
+                                "Doğrulanmış oyuncu fotoğrafı indirildi (%s, lisans=%s): %s",
+                                player_name,
+                                lic_label,
+                                title_raw[:60],
+                            )
+                            if len(saved) >= max_photos:
+                                break
+                except Exception:
+                    continue
     except Exception as exc:
         logger.debug("Oyuncu fotoğrafı alınamadı (%s): %s", player_name, exc)
     return saved
