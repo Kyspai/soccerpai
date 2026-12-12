@@ -1,7 +1,7 @@
 """
 SoccerPai — İnsan Eli Değmiş Editoryal Spor Dergisi & 2D Taktik Tahtası Motoru
 
-Tasarım sistemi (DESIGN.md — The Athletic x Opta x İsviçre Baskı Editoryali):
+Tasarım sistemi (DESIGN.md — The Athletic x İsviçre Baskı Spor Editoryali):
 - Sıfır AI klişesi: Glassmorphism yok, neon glow yok, yuvarlak pill rozet yok, emoji krom yok.
 - Mat karbon (#0E1014) ve arşiv spor dergisi kağıdı (#F2EFE9) arasında ritmik geçiş.
 - 3 katmanlı tipografi: DejaVu Serif (manşet) + DejaVu Sans Mono (veri/yıl/indeks) + DejaVu Sans (etiket).
@@ -171,9 +171,9 @@ def _render_stat_bars(data: dict, primary: str, secondary: str, club_name: str, 
     rows = data.get("items") or []
     if not isinstance(rows, list) or not rows:
         rows = [
-            {"label": "Hücum Etkisi", "value": "88%", "pct": 88},
-            {"label": "Gol Beklentisi", "value": "2.4 xG", "pct": 76},
-            {"label": "Maç Hakimiyeti", "value": "64%", "pct": 64},
+            {"label": "Veri 1", "value": "-", "pct": 50},
+            {"label": "Veri 2", "value": "-", "pct": 50},
+            {"label": "Veri 3", "value": "-", "pct": 50},
         ]
     bar_bg = "#D6CFC2" if light_paper else "#222630"
     bar_fill = primary if light_paper else secondary
@@ -206,7 +206,7 @@ def _render_stat_bars(data: dict, primary: str, secondary: str, club_name: str, 
     return f"""
     <div class="stage">
       <div class="kicker-row">
-        <span class="kicker-accent">OPTA / VERİ MASASI</span>
+        <span class="kicker-accent">SOCCERPAI / VERİ MASASI</span>
         <span>{_esc(club_name)} // 0{idx + 1}</span>
       </div>
       <div class="serif-display" style="font-size:52px; margin-bottom:44px;">{title}</div>
