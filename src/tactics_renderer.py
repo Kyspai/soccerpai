@@ -369,6 +369,92 @@ def _render_poll_debate(data: dict, primary: str, secondary: str, club_name: str
     """
 
 
+def _render_form_dots(form_str: str) -> str:
+    colors = {"G": "#16A34A", "W": "#16A34A", "B": "#64748B", "D": "#64748B", "M": "#DC2626", "L": "#DC2626"}
+    labels = {"G": "G", "W": "G", "B": "B", "D": "B", "M": "M", "L": "M"}
+    chars = [ch for ch in str(form_str or "").upper() if ch in colors][-5:]
+    if not chars:
+        return '<span class="mono" style="font-size:20px; color:#8E95A4;">VERİ YOK</span>'
+    dots = []
+    for ch in chars:
+        dots.append(
+            f'<span class="mono" style="display:inline-flex; align-items:center; justify-content:center; '
+            f'width:44px; height:44px; background:{colors[ch]}; color:#F4F1EA; font-size:22px; font-weight:900;">{labels[ch]}</span>'
+        )
+    return '<div style="display:flex; gap:8px;">' + "".join(dots) + "</div>"
+
+
+def _render_match_scorebug(data: dict, primary: str, secondary: str, club_name: str, idx: int) -> str:
+    home_abbr = _esc(data.get("home_abbr") or "EV")
+    away_abbr = _esc(data.get("away_abbr") or "DEP")
+    home_name = _esc(data.get("home_name") or home_abbr)
+    away_name = _esc(data.get("away_name") or away_abbr)
+    kickoff = _esc(data.get("kickoff") or "20:00 TSİ")
+    headline = _esc(data.get("headline") or f"{home_name} - {away_name}")
+    home_form = _render_form_dots(data.get("home_form") or "")
+    away_form = _render_form_dots(data.get("away_form") or "")
+    home_rec = _esc(data.get("home_record") or "")
+    away_rec = _esc(data.get("away_record") or "")
+    return f"""
+    <div class="stage">
+      <div class="kicker-row">
+        <span class="kicker-accent">MAÇ ÖNÜ YAYIN · {kickoff}</span>
+        <span>SOCCERPAI // 0{idx + 1}</span>
+      </div>
+      <div style="display:flex; align-items:center; justify-content:space-between; background:#15181F; border:2px solid #282D38; border-top:6px solid {secondary}; padding:32px 34px; margin-bottom:28px;">
+        <div style="flex:1; text-align:left;">
+          <div class="serif-display" style="font-size:74px; color:#F4F1EA;">{home_abbr}</div>
+          <div class="mono" style="font-size:20px; color:#8E95A4; margin-top:6px;">{home_name}</div>
+        </div>
+        <div style="text-align:center; padding:0 24px;">
+          <div class="mono" style="font-size:22px; color:{secondary}; font-weight:900;">{kickoff}</div>
+          <div class="serif-display" style="font-size:44px; color:#8E95A4; margin-top:4px;">VS</div>
+        </div>
+        <div style="flex:1; text-align:right;">
+          <div class="serif-display" style="font-size:74px; color:{secondary};">{away_abbr}</div>
+          <div class="mono" style="font-size:20px; color:#8E95A4; margin-top:6px;">{away_name}</div>
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-bottom:32px;">
+        <div style="background:#15181F; border:1px solid #282D38; padding:22px 24px;">
+          <div class="mono" style="font-size:18px; color:#8E95A4; margin-bottom:14px;">{home_abbr} SON 5 MAÇ {('· ' + home_rec) if home_rec else ''}</div>
+          {home_form}
+        </div>
+        <div style="background:#15181F; border:1px solid #282D38; padding:22px 24px;">
+          <div class="mono" style="font-size:18px; color:#8E95A4; margin-bottom:14px;">{away_abbr} SON 5 MAÇ {('· ' + away_rec) if away_rec else ''}</div>
+          {away_form}
+        </div>
+      </div>
+      <div class="serif-display" style="font-size:52px; line-height:1.15;">{headline}</div>
+    </div>
+    """
+
+
+def _render_score_predict(data: dict, primary: str, secondary: str, club_name: str, idx: int) -> str:
+    home_abbr = _esc(data.get("home_abbr") or "EV")
+    away_abbr = _esc(data.get("away_abbr") or "DEP")
+    question = _esc(data.get("question") or "BU AKŞAM SKOR NE OLUR?")
+    return f"""
+    <div class="stage">
+      <div class="kicker-row">
+        <span class="kicker-accent">SKOR TAHMİNİ</span>
+        <span>YORUMDA BİL // 0{idx + 1}</span>
+      </div>
+      <div class="serif-display" style="font-size:52px; line-height:1.15; margin-bottom:40px;">{question}</div>
+      <div style="display:flex; align-items:center; justify-content:space-between; background:#15181F; border:2px solid #282D38; border-left:8px solid {secondary}; padding:42px 38px;">
+        <div class="serif-display" style="font-size:72px; color:#F4F1EA;">{home_abbr}</div>
+        <div style="display:flex; align-items:center; gap:20px;">
+          <div class="mono" style="width:96px; height:108px; display:flex; align-items:center; justify-content:center; background:#0E1014; border:2px solid {secondary}; font-size:64px; font-weight:900; color:{secondary};">?</div>
+          <div class="serif-display" style="font-size:56px; color:#8E95A4;">-</div>
+          <div class="mono" style="width:96px; height:108px; display:flex; align-items:center; justify-content:center; background:#0E1014; border:2px solid #F4F1EA; font-size:64px; font-weight:900; color:#F4F1EA;">?</div>
+        </div>
+        <div class="serif-display" style="font-size:72px; color:{secondary};">{away_abbr}</div>
+      </div>
+      <div class="mono" style="margin-top:36px; font-size:24px; font-weight:700; color:{secondary};">SKORUNU YORUMA YAZ · BİLENİ KALPLİYORUZ →</div>
+    </div>
+    """
+
+
 def _render_outro_cta(primary: str, secondary: str) -> str:
     return f"""
     <div class="stage">
@@ -427,6 +513,10 @@ def render_broadcast_frames(scene_specs: list[dict], club_key: str, work_dir: Pa
                     inner = _render_career_journey(data, primary, secondary, club_name, idx)
                 elif layout == "where_now":
                     inner = _render_where_now(data, primary, secondary, club_name, idx)
+                elif layout == "match_scorebug":
+                    inner = _render_match_scorebug(data, primary, secondary, club_name, idx)
+                elif layout == "score_predict":
+                    inner = _render_score_predict(data, primary, secondary, club_name, idx)
                 elif layout == "poll_debate":
                     inner = _render_poll_debate(data, primary, secondary, club_name, idx)
                 else:
