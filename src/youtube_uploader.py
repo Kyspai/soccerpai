@@ -29,6 +29,7 @@ def upload_youtube_short(
     description: str,
     tags: list[str],
     privacy_status: str = "public",
+    first_comment: str = "",
 ) -> Optional[str]:
     if not has_youtube_credentials():
         logger.info("YT_* secrets tanımlı değil; YouTube yüklemesi atlandı.")
@@ -40,7 +41,6 @@ def upload_youtube_short(
         token_uri=TOKEN_URI,
         client_id=os.getenv("YT_CLIENT_ID", "").strip(),
         client_secret=os.getenv("YT_CLIENT_SECRET", "").strip(),
-        scopes=SCOPES,
     )
     creds.refresh(Request())
     youtube = build("youtube", "v3", credentials=creds)
@@ -69,5 +69,21 @@ def upload_youtube_short(
     if vid_id:
         url = f"https://youtube.com/shorts/{vid_id}"
         logger.info("YouTube Shorts yayınlandı! URL: %s", url)
+        if first_comment.strip():
+            try:
+                youtube.commentThreads().insert(
+                    part="snippet",
+                    body={
+                        "snippet": {
+                            "videoId": vid_id,
+                            "topLevelComment": {
+                                "snippet": {"textOriginal": first_comment.strip()[:500]}
+                            },
+                        }
+                    },
+                ).execute()
+                logger.info("Otomatik ilk yorum gönderildi: %s", first_comment.strip())
+            except Exception as exc:
+                logger.warning("Otomatik ilk yorum atılamadı (youtube.force-ssl izni gerekebilir): %s", exc)
         return url
     return None
