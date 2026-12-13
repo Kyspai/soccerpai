@@ -86,6 +86,10 @@ class MatchPreview:
     kickoff_tr: str
     competition: str
     venue: str
+    home_abbr: str = ""
+    away_abbr: str = ""
+    home_form: str = ""
+    away_form: str = ""
     home_record: str = ""
     away_record: str = ""
     related_stories: list["FootballStory"] = field(default_factory=list)
@@ -96,14 +100,16 @@ class MatchPreview:
 
     def build_context(self) -> str:
         lines = [
-            f"MAÇ ÖNÜ ANALİZİ (BU AKŞAM): {self.home_team} vs {self.away_team}",
+            f"MAÇ ÖNÜ ANALİZİ (BU AKŞAM): {self.home_team} ({self.home_abbr}) vs {self.away_team} ({self.away_abbr})",
             f"Turnuva: {self.competition}",
             f"Maç Saati: {self.kickoff_tr}",
             f"Stadyum: {self.venue or 'Bilinmiyor'}",
             f"Odak Kulüp: {self.club_key}",
         ]
+        if self.home_form or self.away_form:
+            lines.append(f"Son 5 Maç Formu (G=Galibiyet, B=Beraberlik, M=Mağlubiyet): {self.home_abbr} [{self.home_form or '-'}] | {self.away_abbr} [{self.away_form or '-'}]")
         if self.home_record or self.away_record:
-            lines.append(f"Sezon Karnesi: {self.home_team} ({self.home_record or '-'}) | {self.away_team} ({self.away_record or '-'})")
+            lines.append(f"Sezon Karnesi (G-B-M): {self.home_team} ({self.home_record or '-'}) | {self.away_team} ({self.away_record or '-'})")
         if self.related_stories:
             lines.append("\nBugünkü Güncel Maç Önü Haberleri (Sakatlar / Kamp Kadrosu / Muhtemel 11 / Form):")
             for st in self.related_stories[:3]:
@@ -259,6 +265,26 @@ def enrich_story(story: FootballStory) -> FootballStory:
     return story
 
 
+def _tr_abbr(raw_abbr: str, team_name: str) -> str:
+    low = team_name.lower()
+    if "beşiktaş" in low or "besiktas" in low:
+        return "BJK"
+    if "galatasaray" in low:
+        return "GS"
+    if "fenerbahçe" in low or "fenerbahce" in low:
+        return "FB"
+    if "trabzonspor" in low:
+        return "TS"
+    clean = re.sub(r"[^A-Za-z]", "", raw_abbr or "").upper()[:3]
+    return clean or team_name[:3].upper()
+
+
+def _tr_form(raw_form: str) -> str:
+    mapping = {"W": "G", "D": "B", "L": "M", "G": "G", "B": "B", "M": "M"}
+    letters = [mapping[ch] for ch in str(raw_form or "").upper() if ch in mapping]
+    return "".join(letters[-5:])
+
+
 def _match_big4_key(team_name: str) -> Optional[str]:
     low = team_name.lower()
     for key, pats in _BIG4_ESPN_PATTERNS.items():
@@ -314,6 +340,10 @@ def find_tonight_big4_match(stories: list[FootballStory]) -> Optional[MatchPrevi
                 venue = ((comp.get("venue") or {}).get("fullName") or "").strip()
                 home_rec = ((home_c.get("records") or [{}])[0].get("summary") or "") if home_c.get("records") else ""
                 away_rec = ((away_c.get("records") or [{}])[0].get("summary") or "") if away_c.get("records") else ""
+                home_abbr = _tr_abbr((home_c.get("team") or {}).get("abbreviation", ""), home_name)
+                away_abbr = _tr_abbr((away_c.get("team") or {}).get("abbreviation", ""), away_name)
+                home_form = _tr_form(home_c.get("form", ""))
+                away_form = _tr_form(away_c.get("form", ""))
 
                 # Öncelik: Büyük-4 derbisi (100) > Avrupa kupası (80) > Süper Lig (60)
                 prio = 60
@@ -333,6 +363,10 @@ def find_tonight_big4_match(stories: list[FootballStory]) -> Optional[MatchPrevi
                             kickoff_tr=kickoff_tr,
                             competition=comp_name,
                             venue=venue,
+                            home_abbr=home_abbr,
+                            away_abbr=away_abbr,
+                            home_form=home_form,
+                            away_form=away_form,
                             home_record=home_rec,
                             away_record=away_rec,
                         ),
