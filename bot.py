@@ -197,6 +197,13 @@ def run() -> int:
         encoding="utf-8",
     )
 
+    if slot == "match_preview":
+        first_comment = "Bu akşam skor ne olur? Tahminini bırak, maç sonu doğru bileni kalpliyoruz 👇⚽"
+    elif slot == "nostalgia":
+        first_comment = "Sıradaki bölümde hangi eski Süper Lig yıldızını inceleyelim? Yorumda yaz 👇🔥"
+    else:
+        first_comment = "Senin kararın ne? Tarafını yorumda yaz 👇⚽"
+
     if not DRY_RUN and has_youtube_credentials():
         yt_url = upload_youtube_short(
             video_path=pkg.video_path,
@@ -204,6 +211,7 @@ def run() -> int:
             description=pkg.description,
             tags=pkg.tags,
             privacy_status="public",
+            first_comment=first_comment,
         )
         if yt_url:
             past.append(history_key)
