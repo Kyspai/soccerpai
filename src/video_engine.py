@@ -616,14 +616,14 @@ def build_football_short(
         cmd.extend(["-i", str(whoosh_track)])
         audio_fc = (
             f"[1:a]volume=1.0[voice];"
-            f"[2:a]volume=0.14,afade=t=in:st=0:d=0.6,afade=t=out:st={fade_out_st:.2f}:d=1.2[beat];"
+            f"[2:a]volume=0.19,afade=t=in:st=0:d=0.6,afade=t=out:st={fade_out_st:.2f}:d=1.2[beat];"
             f"[4:a]volume=0.18[sfx];"
             f"[voice][beat][sfx]amix=inputs=3:duration=first:dropout_transition=2,alimiter=limit=0.95[aout]"
         )
     else:
         audio_fc = (
             f"[1:a]volume=1.0[voice];"
-            f"[2:a]volume=0.14,afade=t=in:st=0:d=0.6,afade=t=out:st={fade_out_st:.2f}:d=1.2[beat];"
+            f"[2:a]volume=0.19,afade=t=in:st=0:d=0.6,afade=t=out:st={fade_out_st:.2f}:d=1.2[beat];"
             f"[voice][beat]amix=inputs=2:duration=first:dropout_transition=2,alimiter=limit=0.95[aout]"
         )
     video_fc = (
