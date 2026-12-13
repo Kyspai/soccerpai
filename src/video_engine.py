@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+from PIL import Image
 from google import genai
 
 from config import GEMINI_API_KEY, GEMINI_MODEL
@@ -298,6 +299,68 @@ def synthesize_narration(sentences: list[str], out_wav: Path, is_nostalgia: bool
     raise RuntimeError(f"Sadaltager TTS başarısız: {last_err}")
 
 
+def _render_smooth_zoom_segment(
+    media_path: Path,
+    seg_out: Path,
+    duration_sec: float,
+    fps: int = 30,
+    max_zoom: float = 1.045,
+) -> None:
+    """
+    FFmpeg zoompan'daki tam sayı piksel sıçramasını (kasarak yaklaşma) tamamen yok eder:
+    Pillow AFFINE + BILINEAR ile 64-bit sub-pixel akıcı yakınlaşma üretip FFmpeg'e borular.
+    """
+    w, h = 1080, 1920
+    frames = max(30, int(round(duration_sec * fps)))
+    with Image.open(media_path) as im:
+        base = im.convert("RGB")
+        if base.size != (w, h):
+            base = base.resize((w, h), Image.Resampling.LANCZOS)
+
+    vf = (
+        "drawbox=x=0:y=0:w=1080:h=305:color=black@0.40:t=fill,"
+        "drawbox=x=0:y=1470:w=1080:h=450:color=black@0.56:t=fill"
+    )
+    proc = subprocess.Popen(
+        [
+            "ffmpeg", "-y", "-loglevel", "error",
+            "-f", "rawvideo", "-vcodec", "rawvideo",
+            "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(fps),
+            "-i", "pipe:0",
+            "-vf", vf,
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+            "-t", f"{duration_sec:.3f}",
+            "-an",
+            str(seg_out),
+        ],
+        stdin=subprocess.PIPE,
+    )
+    assert proc.stdin is not None
+    denom = float(max(1, frames - 1))
+    half_w, half_h = w / 2.0, h / 2.0
+    try:
+        for i in range(frames):
+            z = 1.0 + (max_zoom - 1.0) * (i / denom)
+            inv_z = 1.0 / z
+            tx = half_w * (1.0 - inv_z)
+            ty = half_h * (1.0 - inv_z)
+            frame = base.transform(
+                (w, h),
+                Image.Transform.AFFINE,
+                (inv_z, 0.0, tx, 0.0, inv_z, ty),
+                resample=Image.Resampling.BILINEAR,
+            )
+            proc.stdin.write(frame.tobytes())
+    finally:
+        try:
+            proc.stdin.close()
+        except Exception:
+            pass
+    rc = proc.wait()
+    if rc != 0:
+        raise RuntimeError(f"Akıcı zoom segmenti başarısız (exit={rc}): {seg_out}")
+
+
 def _build_whoosh_track(work_dir: Path, cut_times: list[float], total_dur: float) -> Optional[Path]:
     """Sahne geçişlerine çok ince, yumuşak (-18 dB) editoryal whoosh SFX kanalı üretir."""
     if not cut_times:
@@ -518,29 +581,11 @@ def build_football_short(
             )
         )
 
-    # 5) Titremesiz (zero-shake) 2160x3840 -> 1080x1920 pürüzsüz yavaş yakınlaşma
+    # 5) Gerçek sub-pixel akıcı yakınlaşma (FFmpeg zoompan tam sayı sıçraması/kasma tamamen giderildi)
     seg_paths: list[Path] = []
     for sc in scenes:
         seg_out = work_dir / f"seg_{sc.index:02d}.mp4"
-        frames = max(30, int(round(sc.duration_sec * 30)))
-        vf = (
-            "scale=2160:3840:flags=lanczos,"
-            f"zoompan=z='1.0+0.04*(on/{frames})':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s=1080x1920:fps=30,"
-            "drawbox=x=0:y=0:w=1080:h=305:color=black@0.40:t=fill,"
-            "drawbox=x=0:y=1470:w=1080:h=450:color=black@0.56:t=fill"
-        )
-        subprocess.run(
-            [
-                "ffmpeg", "-y", "-loglevel", "error",
-                "-i", str(sc.media_path),
-                "-vf", vf,
-                "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
-                "-t", f"{sc.duration_sec:.3f}",
-                "-an",
-                str(seg_out),
-            ],
-            check=True,
-        )
+        _render_smooth_zoom_segment(sc.media_path, seg_out, sc.duration_sec, fps=30, max_zoom=1.045)
         seg_paths.append(seg_out)
 
     concat_file = work_dir / "concat.txt"
