@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       slot_mode:
-        description: "Yayın Slotu (auto / transfer / matchday / nostalgia)"
+        description: "Yayın Slotu (auto / transfer / matchday / match_preview / nostalgia)"
         required: false
         default: "auto"
         type: choice
@@ -19,6 +19,7 @@ on:
           - "auto"
           - "transfer"
           - "matchday"
+          - "match_preview"
           - "nostalgia"
       player_name:
         description: "Nostalji oyuncu adı (isteğe bağlı, ör. Ryan Babel)"
