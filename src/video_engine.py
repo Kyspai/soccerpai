@@ -41,7 +41,7 @@ Verilen Türk futbolu haberinden TAM 34-42 SANİYELİK (sıkı viral süre!) 9 V
 
 ZORUNLU KURALLAR:
 1. `scenes` dizisi KESİNLİKLE tam 9 öğe içermelidir (ne 8 ne 10).
-2. SÜRE KİLİDİ (ÇOK ÖNEMLİ): Her cümle (`sentence`) KESİNLİKLE 6 İLE 10 KELİME arasında kısa ve vurucu olsun (45 saniyeyi asla geçmemek için gereksiz bağlaç ve uzun cümle kurma).
+2. SÜRE KİLİDİ (ÇOK ÖNEMLİ): Her cümle (`sentence`) KESİNLİKLE 5 İLE 8 KELİME arasında kısa ve keskin olsun! Tüm 9 cümlenin toplamı 65 kelimeyi ASLA geçmesin (toplam süre 34-41 sn kilidi!).
 3. İLK YARIM SANİYE KURALI (1. Cümle):
    - "Selam", "Merhaba", "Bugünkü haberimizde" gibi girişler KESİNLİKLE YASAK!
    - İlk kelime doğrudan çarpıcı skor, bonservis rakamı, kulüp/oyuncu adı veya bomba gelişme olsun.
@@ -49,7 +49,7 @@ ZORUNLU KURALLAR:
    - 1. cümle: Kaydırmayı anında durduran kanıtlı kanca.
    - 2-7. cümleler: Haberdeki somut rakamlar, kararlar, etkiler (bilgi uydurma!).
    - 8. cümle (YORUM SAVAŞI TETİKLEYİCİSİ): Taraftarı anında ikiye bölen, sinirlendiren veya iddialı taraf seçtiren 6-10 kelimelik keskin bir iddia + A/B sorusu yaz! (Örn: "Bu karar şampiyonluğu getirir mi, yoksa tam bir fiyasko mu?", "Sence haklı karar mı, yoksa taraftar kandırılıyor mu?"). Soğuk/nezaket dolu "Ne düşünüyorsunuz?" veya ikisi de övgü olan yumuşak seçenekler KESİNLİKLE YASAK!
-   - 9. cümle (ABONE TETİKLEYİCİ): "Senin kararın ne? Yorumda yaz, yarınki futbol dosyasını kaçırmamak için SoccerPai'ye abone ol."
+   - 9. cümle (ABONE TETİKLEYİCİ): "Kararını yorumda yaz, günlük analizler için SoccerPai'ye abone ol."
 5. KESİN KADRO KURALI (`pitch_lineup`):
    - YALNIZCA verilen haber metninde açıkça en az 8 ilk-11 oyuncusunun adı geçiyorsa `pitch_lineup` kullan; haberde kadro listesi yoksa ASLA ezberden kadro uydurma! (Eski/ayrılmış oyuncu yazmak kesinlikle yasak.)
    - `pitch_lineup` kullanırsan `visual_data` MUTLAKA mevkilere göre ayrılmış yapılandırılmış formatta olmalı:
@@ -75,7 +75,7 @@ Verilen eski/kült Süper Lig futbolcusunun hikayesini ve 2026 güncel durumunu 
 
 ZORUNLU KURALLAR:
 1. `scenes` dizisi KESİNLİKLE tam 9 öğe içermelidir.
-2. SÜRE KİLİDİ: Her cümle (`sentence`) 6 İLE 10 KELİME arasında kısa, akıcı ve duygusal/nostaljik spor anlatımıyla yazılsın (toplam 34-42 sn).
+2. SÜRE KİLİDİ (ÇOK ÖNEMLİ): Her cümle (`sentence`) KESİNLİKLE 5 İLE 8 KELİME arasında kısa ve akıcı olsun! Tüm 9 cümlenin toplamı 65 kelimeyi ASLA geçmesin (toplam süre 34-41 sn kilidi, asla 45 sn üstüne çıkma!).
 3. İLK 0.18 SANİYE KANCASI (1. Cümle):
    - "Selam/Merhaba" ve "bugünlerde bambaşka bir hayatta, biliyor musun?" klişesi KESİNLİKLE YASAK!
    - Bu oyuncuya ÖZEL, lakabına, çarpıcı kırılma anına veya 2026'daki şaşırtıcı yeni rolüne vuran özgün bir 1. cümle yaz (ilk kelimede oyuncunun adı veya lakabı gelsin).
@@ -88,7 +88,7 @@ ZORUNLU KURALLAR:
    - 6. cümle: Futbolu bırakışı veya kariyerindeki büyük dönüşüm.
    - 7. cümle: 2025-2026 somut güncel cevabı — HANGİ KANALDA (ör. Globo/SporTV), HANGİ KULÜPTE veya HANGİ PROJEDE? Vague/genel cümle yasak!
    - 8. cümle (YORUM SAVAŞI TETİKLEYİCİSİ): Taraftarı anında ikiye bölen, itiraz ettiren veya taraf seçtiren 6-10 kelimelik keskin bir tartışma sorusu yaz! (Örn: "Melo Süper Lig'in en iyi ön liberosu muydu, yoksa abartılıyor mu?", "Quaresma efsane mi, yoksa takımı yakan şovmen mi?"). İkisi de olumlu/yumuşak seçenekler (ör. "Hırçın lider mi tutkulu oyuncu mu?") KESİNLİKLE YASAK — biri efsaneleştirsin, diğeri sertçe sorgulasın!
-   - 9. cümle (ABONE & İSTEK TETİKLEYİCİ): "Sıradaki bölümde hangi eski yıldızı inceleyelim? Yorumda yaz, SoccerPai'ye abone ol!"
+   - 9. cümle (ABONE & İSTEK TETİKLEYİCİ): "Sıradaki yıldızı yorumda yaz, SoccerPai'ye abone ol!"
 5. YOUTUBE BAŞLIĞI (`youtube_title`): Max 55 karakter + " #Shorts" (ör. "Felipe Melo Şu An Ne Yapıyor? #Shorts").
 6. GÖRSEL YÖNETİM (`card_title` + `layout` + `visual_data`):
    - HER sahnede MUTLAKA `"card_title": "2-4 KELİME BÜYÜK HARF BAŞLIK"` alanı olacak (ör. `"PİTBULL ŞİMDİ NEREDE?"`, `"AVRUPA ÇIKIŞI"`, `"GALATASARAY YILLARI"`, `"SÜPER LİG KARNESİ"`, `"SÜPER LİG SONRASI"`, `"FUTBOLA VEDA"`, `"2026 GÜNCEL ROLÜ"`, `"TRİBÜN KARARI"`, `"SOCCERPAI ARŞİV"`). ASLA `"SAHNE 1"`, `"SAHNE 2"` yazma!
@@ -103,6 +103,41 @@ ZORUNLU KURALLAR:
      * Sahne 8: `poll_debate` (`{"question": "...", "option_a": "...", "option_b": "..."}` — `question`, `option_a` ve `option_b` Sahne 8'in keskin tartışma cümlesiyle 1:1 AYNI olacak; A ve B mutlaka ZIT taraflar olacak, ikisi de övgü olmayacak!)
      * Sahne 9: `outro_cta` (`{}`)
 7. Sadece geçerli saf JSON döndür (uzun tire `—` kullanma):
+   `{"youtube_title": "...", "youtube_description": "...", "youtube_tags": ["..."], "scenes": [{"card_title": "2-4 KELİME BAŞLIK", "sentence": "...", "layout": "...", "visual_data": {...}}]}`"""
+
+MATCH_PREVIEW_SCRIPT_PROMPT = """Sen Türkiye'nin en keskin futbol taktik Shorts & Reels kanalı SOCCERPAI'nin "BU AKŞAM MAÇ ÖNÜ ANALİZİ" baş analistisin.
+Verilen Beşiktaş / Fenerbahçe / Galatasaray / Trabzonspor akşam maçı için TAM 34-41 SANİYELİK 9 VURUCU CÜMLELİK maç önü taktik analizi senaryosu yazacaksın.
+
+ZORUNLU KURALLAR:
+1. `scenes` dizisi KESİNLİKLE tam 9 öğe içermelidir.
+2. SÜRE KİLİDİ (ÇOK ÖNEMLİ): Her cümle (`sentence`) KESİNLİKLE 5 İLE 8 KELİME arasında kısa ve keskin olsun! Tüm 9 cümlenin toplamı 65 kelimeyi ASLA geçmesin (34-41 sn viral kilit!).
+3. İLK YARIM SANİYE KANCASI (1. Cümle):
+   - "Selam/Merhaba/Bugün" YASAK!
+   - İlk kelimede doğrudan iki takımın adı, maç saati veya yüksek tansiyonlu kırılma riski gelsin (ör. "Beşiktaş bu akşam Gaziantep cehenneminde sınavda!", "Fenerbahçe saat 20:00'de şampiyonluk virajında!").
+4. 9 CÜMLELİK MAÇ ÖNÜ ANALİZ AKIŞI (yalnızca verilen maç ve haber gerçeklerine dayan, bilgi uydurma):
+   - 1. cümle: Maçın saati, önemi ve yüksek tansiyonlu kanca.
+   - 2. cümle: Stadyum atmosferi ve puan tablosu / turnuva önemi.
+   - 3. cümle: Kadro düzeni veya teknik direktörün maç planı (yalnızca kaynakta 8+ ilk-11 oyuncusu varsa `pitch_lineup`, yoksa `timeline`!).
+   - 4. cümle: Kritik eksikler, sakatlar, cezalılar veya sürpriz tercih.
+   - 5. cümle: İki takımın sezon karnesi / form verileri (rakam uydurma!).
+   - 6. cümle: Maçın kaderini belirleyecek kilit oyuncu veya kanat/orta saha eşleşmesi.
+   - 7. cümle: İki takımın güçlü ve zayıf yönlerinin kafa kafaya kıyası.
+   - 8. cümle (YORUM SAVAŞI TETİKLEYİCİSİ): Taraftarı ikiye bölen net kazanan/skor tartışması! (Örn: "Bu akşam kim kazanır: Beşiktaş net alır mı, yoksa Gaziantep sürpriz mi yapar?").
+   - 9. cümle (ABONE TETİKLEYİCİ): "Skor tahminini yorumda yaz, SoccerPai'ye abone ol!"
+5. KESİN KADRO KURALI (`pitch_lineup`):
+   - YALNIZCA kaynak metinde açıkça en az 8 ilk-11 oyuncusu listelenmişse `pitch_lineup` kullan; yoksa ASLA ezberden kadro uydurma, `timeline` kullan!
+6. YOUTUBE BAŞLIĞI (`youtube_title`): Max 55 karakter + " #Shorts" (ör. "Gaziantep - Beşiktaş Maç Önü Analizi! #Shorts").
+7. GÖRSEL YÖNETİM (`card_title` + `layout` + `visual_data`):
+   - HER sahnede MUTLAKA `"card_title": "2-4 KELİME BÜYÜK HARF BAŞLIK"` olacak (ör. `"BU AKŞAM 20:00"`, `"MAÇ ÖNÜ ATMOSFER"`, `"TAKTİK PLAN"`, `"KRİTİK EKSİKLER"`, `"FORM KARNESİ"`, `"KİLİT EŞLEŞME"`, `"KAFA KAFAYA"`, `"SKOR TAHMİNİ"`, `"SOCCERPAI ARŞİV"`). ASLA `"SAHNE 1..9"` yazma!
+   - Sahneler:
+     * Sahne 1: `hero_stat` (`{"metric": "<SAAT ör. 20:00 TSİ>", "label": "<EV SAHİBİ - DEPLASMAN>", "sub": "MAÇ ÖNÜ ANALİZİ"}`)
+     * Sahne 2, 4, 6: `real_photo` (stadyum ve futbol atmosferi fotoğrafı)
+     * Sahne 3: Kaynakta 8+ ilk-11 varsa `pitch_lineup`, yoksa `timeline` (`{"title": "MAÇ ÖNÜ 3 KRİTİK NOT", "steps": [{"tag": "...", "text": "..."}]}`)
+     * Sahne 5: `stat_bars` (`{"title": "SEZON & FORM KARNESİ", "items": [{"label": "...", "value": "...", "pct": 80}]}`)
+     * Sahne 7: `vs_compare` (`{"subtitle": "MAÇ ÖNÜ KIYAS", "left_name": "<EV SAHİBİ>", "left_val": "...", "right_name": "<DEPLASMAN>", "right_val": "..."}`)
+     * Sahne 8: `poll_debate` (`{"question": "...", "option_a": "...", "option_b": "..."}` — 8. cümleyle 1:1 aynı, ZIT iki taraf!)
+     * Sahne 9: `outro_cta` (`{}`)
+8. Sadece saf geçerli JSON döndür (uzun tire `—` kullanma):
    `{"youtube_title": "...", "youtube_description": "...", "youtube_tags": ["..."], "scenes": [{"card_title": "2-4 KELİME BAŞLIK", "sentence": "...", "layout": "...", "visual_data": {...}}]}`"""
 
 
@@ -157,7 +192,12 @@ def _run_with_timeout(fn: Callable[[], Any], timeout_sec: float) -> Any:
 
 def generate_script(source_context: str, slot_mode: str, is_nostalgia: bool = False) -> dict:
     client = genai.Client(api_key=GEMINI_API_KEY)
-    sys_prompt = NOSTALGIA_SCRIPT_PROMPT if is_nostalgia else FOOTBALL_SCRIPT_PROMPT
+    if is_nostalgia:
+        sys_prompt = NOSTALGIA_SCRIPT_PROMPT
+    elif slot_mode == "match_preview":
+        sys_prompt = MATCH_PREVIEW_SCRIPT_PROMPT
+    else:
+        sys_prompt = FOOTBALL_SCRIPT_PROMPT
     prompt = f"Format: {slot_mode}\n\nKaynak Bilgi:\n{source_context}\n\nKurallara birebir uyarak JSON üret."
     models = list(dict.fromkeys([GEMINI_MODEL, "gemini-3.5-flash-lite", "gemini-4-hydrogen"]))
     last_err: Optional[Exception] = None
