@@ -6,9 +6,11 @@ ve transfer gündemini canlı RSS kaynaklarından çeker, viral potansiyele gör
 ve kulüp temasını (renk paleti) otomatik belirler.
 """
 
+import calendar
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 import feedparser
@@ -49,6 +51,66 @@ _NON_FOOTBALL_BLOCK = (
     "boks", "güreş", "halter", "yüzme", "atletizm", "hentbol", "espor", "satranç",
 )
 
+_SEO_SPAM_BLOCK = (
+    "bugün kimin maçı var", "kimin maçı var", "maç programı", "hangi kanalda",
+    "ne zaman saat kaçta", "saat kaçta hangi kanalda", "canlı izle", "şifresiz izle",
+    "canlı skor", "iddaa oranları", "maç özetleri izle", "canlı yayın izle",
+)
+
+_TR_MONTHS = {
+    "ocak": 1, "şubat": 2, "mart": 3, "nisan": 4, "mayıs": 5, "haziran": 6,
+    "temmuz": 7, "ağustos": 8, "eylül": 9, "ekim": 10, "kasım": 11, "aralık": 12,
+}
+
+_BIG4_ESPN_PATTERNS = {
+    "galatasaray": ("galatasaray",),
+    "fenerbahce": ("fenerbahce", "fenerbahçe"),
+    "besiktas": ("besiktas", "beşiktaş"),
+    "trabzonspor": ("trabzonspor",),
+}
+
+_ESPN_LEAGUES = (
+    ("tur.1", "Trendyol Süper Lig"),
+    ("uefa.champions", "UEFA Şampiyonlar Ligi"),
+    ("uefa.europa", "UEFA Avrupa Ligi"),
+    ("uefa.europa.conf", "UEFA Konferans Ligi"),
+    ("tur.cup", "Ziraat Türkiye Kupası"),
+)
+
+
+@dataclass
+class MatchPreview:
+    club_key: str
+    home_team: str
+    away_team: str
+    kickoff_tr: str
+    competition: str
+    venue: str
+    home_record: str = ""
+    away_record: str = ""
+    related_stories: list["FootballStory"] = field(default_factory=list)
+
+    @property
+    def match_label(self) -> str:
+        return f"{self.home_team} - {self.away_team}"
+
+    def build_context(self) -> str:
+        lines = [
+            f"MAÇ ÖNÜ ANALİZİ (BU AKŞAM): {self.home_team} vs {self.away_team}",
+            f"Turnuva: {self.competition}",
+            f"Maç Saati: {self.kickoff_tr}",
+            f"Stadyum: {self.venue or 'Bilinmiyor'}",
+            f"Odak Kulüp: {self.club_key}",
+        ]
+        if self.home_record or self.away_record:
+            lines.append(f"Sezon Karnesi: {self.home_team} ({self.home_record or '-'}) | {self.away_team} ({self.away_record or '-'})")
+        if self.related_stories:
+            lines.append("\nBugünkü Güncel Maç Önü Haberleri (Sakatlar / Kamp Kadrosu / Muhtemel 11 / Form):")
+            for st in self.related_stories[:3]:
+                detail = st.article_text[:700] if st.article_text else st.summary[:400]
+                lines.append(f"- [{st.source}] {st.title}: {detail}")
+        return "\n".join(lines)
+
 
 @dataclass
 class FootballStory:
@@ -76,6 +138,38 @@ def _is_football_only(text: str) -> bool:
     return True
 
 
+def _is_seo_spam(title: str) -> bool:
+    low = title.lower()
+    if any(spam in low for spam in _SEO_SPAM_BLOCK):
+        return True
+    return False
+
+
+def _has_stale_month_reference(title: str, now_tr: datetime) -> bool:
+    """Başlıkta içinde bulunduğumuz aydan uzak eski bir ay adı geçiyorsa (ör. Aralık'ta '31 Mayıs') ele."""
+    low = title.lower()
+    cur_m = now_tr.month
+    allowed = {cur_m, (cur_m % 12) + 1, ((cur_m - 2) % 12) + 1}
+    for m_name, m_num in _TR_MONTHS.items():
+        if re.search(rf"\b\d{{1,2}}\s+{m_name}\b", low) and m_num not in allowed:
+            return True
+    return False
+
+
+def _is_fresh_entry(entry: object, now_utc: datetime, max_age_hours: int = 24) -> bool:
+    parsed_tm = getattr(entry, "published_parsed", None) or getattr(entry, "updated_parsed", None)
+    if not parsed_tm:
+        return True
+    try:
+        pub_dt = datetime.fromtimestamp(calendar.timegm(parsed_tm), tz=timezone.utc)
+        age_hours = (now_utc - pub_dt).total_seconds() / 3600.0
+        if age_hours > max_age_hours:
+            return False
+    except Exception:
+        return True
+    return True
+
+
 def _score_story(title: str, summary: str, club_key: str) -> float:
     low = f"{title} {summary}".lower()
     score = 10.0
@@ -97,10 +191,12 @@ def _clean_html(raw: str) -> str:
     return re.sub(r"\s+", " ", BeautifulSoup(raw, "html.parser").get_text(" ")).strip()
 
 
-def fetch_football_stories(limit_per_feed: int = 12) -> list[FootballStory]:
-    """Canlı Türk futbolu RSS akışlarından haberleri çeker, yalnızca futbolu tutar ve puanlar."""
+def fetch_football_stories(limit_per_feed: int = 12, max_age_hours: int = 24) -> list[FootballStory]:
+    """Canlı Türk futbolu RSS akışlarından son 24 saatlik haberleri çeker, SEO spam'i eler ve puanlar."""
     stories: list[FootballStory] = []
     seen_titles: set[str] = set()
+    now_utc = datetime.now(timezone.utc)
+    now_tr = now_utc + timedelta(hours=3)
 
     for source_name, feed_url in FOOTBALL_FEEDS:
         try:
@@ -109,10 +205,15 @@ def fetch_football_stories(limit_per_feed: int = 12) -> list[FootballStory]:
                 continue
             parsed = feedparser.parse(resp.content)
             for entry in parsed.entries[:limit_per_feed]:
+                if not _is_fresh_entry(entry, now_utc, max_age_hours=max_age_hours):
+                    continue
                 title = _clean_html(getattr(entry, "title", ""))
                 summary = _clean_html(getattr(entry, "summary", "") or getattr(entry, "description", ""))
                 url = str(getattr(entry, "link", "") or "").strip()
                 if not title or len(title) < 18 or title.lower() in seen_titles:
+                    continue
+                if _is_seo_spam(title) or _has_stale_month_reference(title, now_tr):
+                    logger.debug("Eski/SEO spam haber elendi: %s", title)
                     continue
                 combined = f"{title} {summary}"
                 if not _is_football_only(combined):
@@ -134,7 +235,7 @@ def fetch_football_stories(limit_per_feed: int = 12) -> list[FootballStory]:
             logger.warning("RSS okunamadı (%s): %s", source_name, exc)
 
     stories.sort(key=lambda s: s.score, reverse=True)
-    logger.info("Toplam %d futbol haberi toplandı.", len(stories))
+    logger.info("Toplam %d güncel futbol haberi toplandı (son %ds).", len(stories), max_age_hours)
     return stories
 
 
@@ -156,3 +257,120 @@ def enrich_story(story: FootballStory) -> FootballStory:
     except Exception as exc:
         logger.debug("Haber detayı alınamadı (%s): %s", story.url, exc)
     return story
+
+
+def _match_big4_key(team_name: str) -> Optional[str]:
+    low = team_name.lower()
+    for key, pats in _BIG4_ESPN_PATTERNS.items():
+        if any(p in low for p in pats):
+            return key
+    return None
+
+
+def find_tonight_big4_match(stories: list[FootballStory]) -> Optional[MatchPreview]:
+    """
+    Bugün (TR saatine göre) Beşiktaş, Fenerbahçe, Galatasaray veya Trabzonspor'un
+    henüz başlamamış maçı varsa ESPN canlı fikstür API'sinden doğrular ve
+    bugünkü RSS maç önü haberleriyle zenginleştirip MatchPreview döndürür.
+    """
+    now_tr = datetime.now(timezone.utc) + timedelta(hours=3)
+    today_ymd = now_tr.strftime("%Y%m%d")
+    candidates: list[tuple[int, MatchPreview]] = []
+
+    for slug, comp_name in _ESPN_LEAGUES:
+        url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{slug}/scoreboard?dates={today_ymd}"
+        try:
+            resp = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=8)
+            if resp.status_code != 200:
+                continue
+            data = resp.json()
+            for ev in data.get("events", []):
+                state = (((ev.get("status") or {}).get("type") or {}).get("state") or "").lower()
+                if state == "post":
+                    continue  # Zaten bitmiş maçı maç önü yapma
+                comp = (ev.get("competitions") or [{}])[0]
+                competitors = comp.get("competitors") or []
+                if len(competitors) < 2:
+                    continue
+                home_c = next((c for c in competitors if c.get("homeAway") == "home"), competitors[0])
+                away_c = next((c for c in competitors if c.get("homeAway") == "away"), competitors[1])
+                home_name = ((home_c.get("team") or {}).get("displayName") or "").strip()
+                away_name = ((away_c.get("team") or {}).get("displayName") or "").strip()
+                home_key = _match_big4_key(home_name)
+                away_key = _match_big4_key(away_name)
+                if not home_key and not away_key:
+                    continue
+
+                # Maç başlama saati (UTC -> TR +3)
+                kickoff_tr = "Bu akşam"
+                raw_date = ev.get("date") or ""
+                try:
+                    dt_utc = datetime.fromisoformat(raw_date.replace("Z", "+00:00"))
+                    dt_tr = dt_utc.astimezone(timezone(timedelta(hours=3)))
+                    kickoff_tr = dt_tr.strftime("%H:%M TSİ")
+                except Exception:
+                    pass
+
+                venue = ((comp.get("venue") or {}).get("fullName") or "").strip()
+                home_rec = ((home_c.get("records") or [{}])[0].get("summary") or "") if home_c.get("records") else ""
+                away_rec = ((away_c.get("records") or [{}])[0].get("summary") or "") if away_c.get("records") else ""
+
+                # Öncelik: Büyük-4 derbisi (100) > Avrupa kupası (80) > Süper Lig (60)
+                prio = 60
+                if home_key and away_key:
+                    prio = 100
+                elif slug.startswith("uefa."):
+                    prio = 80
+
+                club_key = home_key or away_key or "default"
+                candidates.append(
+                    (
+                        prio,
+                        MatchPreview(
+                            club_key=club_key,
+                            home_team=home_name,
+                            away_team=away_name,
+                            kickoff_tr=kickoff_tr,
+                            competition=comp_name,
+                            venue=venue,
+                            home_record=home_rec,
+                            away_record=away_rec,
+                        ),
+                    )
+                )
+        except Exception as exc:
+            logger.debug("ESPN fikstür okunamadı (%s): %s", slug, exc)
+
+    if not candidates:
+        logger.info("Bugün için (%s) Beşiktaş/Fenerbahçe/Galatasaray/Trabzonspor maçı bulunamadı.", today_ymd)
+        return None
+
+    candidates.sort(key=lambda x: x[0], reverse=True)
+    chosen = candidates[0][1]
+
+    # Bugünkü taze RSS haberlerinden bu maçla ilgili en alakalı 3 haberi bul ve zenginleştir
+    preview_kws = ("muhtemel 11", "kamp kadrosu", "ilk 11", "maç önü", "maç öncesi", "deplasman", "konuk", "derbi", "sakat", "cezalı", "hazırlık", "sınav")
+    home_tok = chosen.home_team.lower().split()[0]
+    away_tok = chosen.away_team.lower().split()[0]
+    scored_rel: list[tuple[int, FootballStory]] = []
+    for st in stories:
+        low = f"{st.title} {st.summary}".lower()
+        rel = 0
+        if st.club_key == chosen.club_key or home_tok in low or away_tok in low:
+            rel += 10
+        if home_tok in low and away_tok in low:
+            rel += 15
+        if any(k in low for k in preview_kws):
+            rel += 8
+        if rel >= 10:
+            scored_rel.append((rel, st))
+
+    scored_rel.sort(key=lambda x: x[0], reverse=True)
+    for _, st in scored_rel[:3]:
+        chosen.related_stories.append(enrich_story(st))
+
+    logger.info(
+        "BU AKŞAM BÜYÜK-4 MAÇI BULUNDU: %s (%s, %s) | %d ilgili haber eklendi.",
+        chosen.match_label, chosen.competition, chosen.kickoff_tr, len(chosen.related_stories),
+    )
+    return chosen
