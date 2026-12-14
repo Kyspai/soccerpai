@@ -45,7 +45,7 @@ concurrency:
 jobs:
   build-and-publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
 
     steps:
       - name: Depoyu indir
@@ -59,8 +59,10 @@ jobs:
 
       - name: FFmpeg ve Türkçe serif/sans fontlarını kur
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          for i in 1 2 3; do
+            sudo apt-get update -qq && sudo apt-get install -y -qq --fix-missing ffmpeg fonts-dejavu-core && break
+            echo "apt-get retry $i..." && sleep 5
+          done
 
       - name: Playwright Chromium ve HuggingFace Whisper önbelleği
         uses: actions/cache@v4
@@ -129,6 +131,9 @@ jobs:
             echo "Değişiklik yok."
           else
             git commit -m "chore: soccerpai geçmişini güncelle [skip ci]"
-            git pull --rebase --autostash origin main || true
-            git push
+            for i in 1 2 3; do
+              git pull --rebase --autostash origin main || true
+              git push && break
+              sleep 3
+            done
           fi
