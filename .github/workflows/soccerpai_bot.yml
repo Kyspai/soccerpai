@@ -45,7 +45,7 @@ concurrency:
 jobs:
   build-and-publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
 
     steps:
       - name: Depoyu indir
@@ -59,10 +59,12 @@ jobs:
 
       - name: FFmpeg ve Türkçe serif/sans fontlarını kur
         run: |
-          for i in 1 2 3; do
-            sudo apt-get update -qq && sudo apt-get install -y -qq --fix-missing ffmpeg fonts-dejavu-core && break
-            echo "apt-get retry $i..." && sleep 5
-          done
+          if ! command -v ffmpeg >/dev/null 2>&1 || [ ! -f /usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf ]; then
+            timeout 90 sudo apt-get -o Acquire::http::Timeout=15 -o Acquire::Retries=2 update -qq || true
+            timeout 120 sudo apt-get -o Acquire::http::Timeout=15 -o Acquire::Retries=2 install -y -qq ffmpeg fonts-dejavu-core
+          else
+            echo "FFmpeg ve DejaVu fontları zaten kurulu, apt-get atlandı."
+          fi
 
       - name: Playwright Chromium ve HuggingFace Whisper önbelleği
         uses: actions/cache@v4
@@ -131,9 +133,6 @@ jobs:
             echo "Değişiklik yok."
           else
             git commit -m "chore: soccerpai geçmişini güncelle [skip ci]"
-            for i in 1 2 3; do
-              git pull --rebase --autostash origin main || true
-              git push && break
-              sleep 3
-            done
+            git pull --rebase --autostash origin main || true
+            git push
           fi
