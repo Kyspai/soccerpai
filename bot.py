@@ -18,6 +18,7 @@ from datetime import datetime, timedelta, timezone
 from config import DATA_DIR, DRY_RUN, OUTPUT_DIR, WORK_DIR
 from src.football_fetcher import enrich_story, fetch_football_stories, find_tonight_big4_match
 from src.nostalgia_engine import pick_next_player, research_player
+from src.qa_hotfix import run_video_qa_and_hotfix, upload_youtube_with_hotfix
 from src.queue_manager import mark_queued_published, pop_next_queued_video
 from src.video_engine import build_football_short
 from src.youtube_uploader import has_youtube_credentials, upload_youtube_short
@@ -176,6 +177,14 @@ def run() -> int:
         nostalgia_profile=nostalgia_profile,
     )
 
+    # Yükleme öncesi QA kapısı + otomatik FFmpeg hotfix (süre >45.5s, düşük ses, bozuk codec/ölçek onarımı)
+    qa = run_video_qa_and_hotfix(pkg.video_path, max_viral_duration=45.5)
+    if not qa.passed:
+        logger.error("Video QA kapısından geçemedi: %s", "; ".join(qa.errors))
+        return 1
+    if qa.warnings:
+        logger.warning("Video QA uyarıları: %s", "; ".join(qa.warnings))
+
     logger.info("=" * 60)
     logger.info("Başlık: %s", pkg.title)
     logger.info("Süre: %.1f sn", pkg.total_duration)
@@ -205,7 +214,8 @@ def run() -> int:
         first_comment = "Senin kararın ne? Tarafını yorumda yaz 👇⚽"
 
     if not DRY_RUN and has_youtube_credentials():
-        yt_url = upload_youtube_short(
+        yt_url = upload_youtube_with_hotfix(
+            upload_youtube_short,
             video_path=pkg.video_path,
             title=pkg.title,
             description=pkg.description,
