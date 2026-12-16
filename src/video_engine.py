@@ -38,20 +38,19 @@ TTS_MODEL = "gemini-3.8-flash-tts"
 TTS_VOICE = "Sadaltager"
 
 FOOTBALL_SCRIPT_PROMPT = """Sen Türkiye'nin en çok izlenen futbol Shorts & Reels kanalı SOCCERPAI'nin baş senaristisin.
-Verilen Türk futbolu haberinden TAM 34-42 SANİYELİK (sıkı viral süre!) 9 VURUCU CÜMLELİK dikey video senaryosu yazacaksın.
+Verilen Türk futbolu haberinden TAM 24-34 SANİYELİK (sıkı viral loop!) 8 VURUCU CÜMLELİK dikey video senaryosu yazacaksın.
 
 ZORUNLU KURALLAR:
-1. `scenes` dizisi KESİNLİKLE tam 9 öğe içermelidir (ne 8 ne 10).
-2. SÜRE KİLİDİ (ÇOK ÖNEMLİ): Her cümle (`sentence`) KESİNLİKLE 5 İLE 8 KELİME arasında kısa ve keskin olsun! Tüm 9 cümlenin toplamı 65 kelimeyi ASLA geçmesin (toplam süre 34-41 sn kilidi!).
-3. İLK YARIM SANİYE & "1 ŞOK GERÇEK" KURALI (1. Cümle + Başlık):
+1. `scenes` dizisi KESİNLİKLE tam 8 öğe içermelidir (ne 7 ne 9 — "abone ol" outro sahnesi KESİNLİKLE YASAK!).
+2. SÜRE KİLİDİ (ÇOK ÖNEMLİ): Her cümle (`sentence`) KESİNLİKLE 5 İLE 8 KELİME arasında kısa ve keskin olsun! Tüm 8 cümlenin toplamı 58 kelimeyi ASLA geçmesin (24-34 sn viral kilit!).
+3. İLK 0.1 SANİYE & "1 ŞOK GERÇEK" KURALI (1. Cümle + Başlık):
    - "Selam", "Merhaba", "Bugünkü haberimizde" gibi girişler ve jenerik başlıklar KESİNLİKLE YASAK!
    - İlk kelime doğrudan 1 somut şok gerçek, çarpıcı skor, bonservis rakamı veya kriz/bomba gelişme olsun.
    - `youtube_title` ASLA düz haber başlığı olmasın; merak/gerilim yaratan 1 şok gerçek açısıyla yazılsın (max 55 karakter + " #Shorts").
-4. CÜMLE AKIŞI:
-   - 1. cümle: Kaydırmayı anında durduran kanıtlı kanca.
+4. 8 CÜMLELİK KESKİN LOOP AKIŞI:
+   - 1. cümle: Kaydırmayı ilk 0.3 saniyede durduran kanıtlı şok kanca.
    - 2-7. cümleler: Haberdeki somut rakamlar, kararlar, etkiler (bilgi uydurma!).
-   - 8. cümle (YORUM SAVAŞI TETİKLEYİCİSİ): Taraftarı anında ikiye bölen, sinirlendiren veya iddialı taraf seçtiren 6-10 kelimelik keskin bir iddia + A/B sorusu yaz! (Örn: "Bu karar şampiyonluğu getirir mi, yoksa tam bir fiyasko mu?", "Sence haklı karar mı, yoksa taraftar kandırılıyor mu?"). Soğuk/nezaket dolu "Ne düşünüyorsunuz?" veya ikisi de övgü olan yumuşak seçenekler KESİNLİKLE YASAK!
-   - 9. cümle (ABONE TETİKLEYİCİ): "Kararını yorumda yaz, günlük analizler için SoccerPai'ye abone ol."
+   - 8. cümle (FİNAL YORUM SAVAŞI & LOOP): Taraftarı anında ikiye bölen, sinirlendiren veya taraf seçtiren 6-9 kelimelik keskin bir iddia + A/B sorusuyla videoyu ANINDA bitir! ("Abone ol / takip et / ne düşünüyorsunuz?" KESİNLİKLE YASAK — soru bittiği an video başa dönecek!)
 5. KESİN KADRO KURALI (`pitch_lineup`):
    - YALNIZCA verilen haber metninde açıkça en az 8 ilk-11 oyuncusunun adı geçiyorsa `pitch_lineup` kullan; haberde kadro listesi yoksa ASLA ezberden kadro uydurma! (Eski/ayrılmış oyuncu yazmak kesinlikle yasak.)
    - `pitch_lineup` kullanırsan `visual_data` MUTLAKA mevkilere göre ayrılmış yapılandırılmış formatta olmalı:
@@ -59,87 +58,84 @@ ZORUNLU KURALLAR:
    - Asla santraforu stopere, stoperi kanada yazma! Kadro listesi yoksa `pitch_lineup` yerine `timeline` veya `real_photo` kullan.
 6. YOUTUBE BAŞLIĞI (`youtube_title`): Max 55 karakter + " #Shorts" (kulüp/oyuncu adı en başta).
 7. GÖRSEL YÖNETİM (`card_title` + `layout` + `visual_data`):
-   - HER sahnede MUTLAKA `"card_title": "2-4 KELİME BÜYÜK HARF BAŞLIK"` alanı olacak (ör. `"SON DAKİKA BOMBA"`, `"TAKTİK KURGU"`, `"VERİ KARNESİ"`, `"TRİBÜN KARARI"`). ASLA `"SAHNE 1"`, `"SAHNE 2"` gibi yer tutucu yazma!
-   - Sahneler:
-     * Sahne 1: `hero_stat` (`{"metric": "96 M€" veya "SON DAKİKA", "label": "Kısa manşet", "sub": "SÜPER LİG"}`)
-     * Sahne 2, 4, 6: `real_photo` (kulübün gerçek stadyumu ve futbol atmosferi fotoğrafı; ayrıca yedek olarak `visual_data` içine `hero_stat` veya `timeline` verisi koy)
+   - HER sahnede MUTLAKA `"card_title": "2-4 KELİME BÜYÜK HARF BAŞLIK"` alanı olacak; özellikle Sahne 1'in `card_title` alanı kaydırmayı durduran DEV ŞOK DAMGA olmalı (ör. `"SÜPER LİG'DE BOMBA!"`, `"BEŞİKTAŞ'A ŞOK!"`, `"TRANSFERDE KRİZ!"`). ASLA `"SAHNE 1..8"` yazma!
+   - Sahneler (İLK 2 SAHNE ASLA KURU METİN KARTI OLMAYACAK!):
+     * Sahne 1: `real_photo` (kulübün gerçek stadyumu/futbol atmosferi + üstte dev şok damga)
+     * Sahne 2: `real_photo` (ikinci gerçek futbol/stadyum fotoğrafı — 4-9. saniye düşüşünü önler!)
      * Sahne 3: Haber ilk 11 listesi veriyorsa `pitch_lineup`, vermiyorsa `timeline` (`{"title": "...", "steps": [{"tag": "...", "text": "..."}]}`)
+     * Sahne 4: `real_photo` (gerçek futbol/stadyum fotoğrafı)
      * Sahne 5: `stat_bars` (`{"title": "...", "items": [{"label": "...", "value": "...", "pct": 85}]}`)
+     * Sahne 6: `real_photo` (gerçek futbol/stadyum fotoğrafı)
      * Sahne 7: `vs_compare` (`{"subtitle": "...", "left_name": "...", "left_val": "...", "right_name": "...", "right_val": "..."}`)
-     * Sahne 8: `poll_debate` (`{"question": "...", "option_a": "...", "option_b": "..."}` — soru ve seçenekler 8. cümlenin keskin iddiasıyla 1:1 örtüşmeli; A ve B taraftarı ikiye bölen ZIT ve net 2-4 kelimelik seçenekler olmalı!)
-     * Sahne 9: `outro_cta` (`{}`)
-8. "AI YAZMIŞ" İŞARETLERİ YASAK: Uzun tire (—), motivasyon klişeleri yok.
+     * Sahne 8 (FİNAL): `poll_debate` (`{"question": "...", "option_a": "...", "option_b": "..."}` — soru ve seçenekler 8. cümlenin keskin iddiasıyla 1:1 örtüşmeli; A ve B taraftarı ikiye bölen ZIT ve net 2-4 kelimelik seçenekler olmalı!)
+8. "AI YAZMIŞ" İŞARETLERİ YASAK: Uzun tire (—), motivasyon klişeleri, "abone ol" kapanışı yok.
 9. JSON ŞEMASI (sadece saf geçerli JSON döndür):
    `{"youtube_title": "...", "youtube_description": "...", "youtube_tags": ["..."], "scenes": [{"card_title": "2-4 KELİME BAŞLIK", "sentence": "...", "layout": "...", "visual_data": {...}}]}`"""
 
 NOSTALGIA_SCRIPT_PROMPT = """Sen Türkiye'nin en çok izlenen futbol belgesel Shorts & Reels kanalı SOCCERPAI'nin "BU OYUNCU ŞU AN NE YAPIYOR?" serisi senaristisin.
-Verilen eski/kült Süper Lig futbolcusunun hikayesini ve 2026 güncel durumunu anlatan TAM 34-42 SANİYELİK 9 VURUCU CÜMLELİK dikey video senaryosu yazacaksın.
+Verilen eski/kült Süper Lig futbolcusunun hikayesini ve 2026 güncel durumunu anlatan TAM 26-36 SANİYELİK 8 VURUCU CÜMLELİK dikey video senaryosu yazacaksın.
 
 ZORUNLU KURALLAR:
-1. `scenes` dizisi KESİNLİKLE tam 9 öğe içermelidir.
-2. SÜRE KİLİDİ (ÇOK ÖNEMLİ): Her cümle (`sentence`) KESİNLİKLE 5 İLE 8 KELİME arasında kısa ve akıcı olsun! Tüm 9 cümlenin toplamı 65 kelimeyi ASLA geçmesin (toplam süre 34-41 sn kilidi, asla 45 sn üstüne çıkma!).
-3. İLK 0.18 SANİYE & "1 ŞOK GERÇEK" KANCASI (1. Cümle + Başlık):
+1. `scenes` dizisi KESİNLİKLE tam 8 öğe içermelidir ("abone ol / takip et" outro sahnesi KESİNLİKLE YASAK!).
+2. SÜRE KİLİDİ (ÇOK ÖNEMLİ): Her cümle (`sentence`) KESİNLİKLE 5 İLE 8 KELİME arasında kısa ve akıcı olsun! Tüm 8 cümlenin toplamı 58 kelimeyi ASLA geçmesin (26-36 sn viral kilit!).
+3. İLK 0.1 SANİYE & "1 ŞOK GERÇEK" KANCASI (1. Cümle + Başlık):
    - "Selam/Merhaba" ve "bugünlerde bambaşka bir hayatta, biliyor musun?" klişesi KESİNLİKLE YASAK!
    - Bu oyuncuya ÖZEL 1 çarpıcı şok gerçek, kırılma anı, bonservis/kupa rekoru veya 2026'daki şaşırtıcı yeni rolüne vuran özgün 1. cümle yaz (ilk kelimede oyuncunun adı/lakabı gelsin).
-   - `youtube_title` sadece "X Şu An Ne Yapıyor?" olmasın; merak kancası ekle (ör. "Felipe Melo'nun Şaşırtan 2026 İşi! #Shorts" veya "Sneijder Futbolu Bırakınca Ne Yaptı? #Shorts", max 55 karakter + " #Shorts").
-4. 9 CÜMLELİK HİKAYE AKIŞI (yalnızca verilen Wikipedia/güncel haber gerçeklerine dayan, bilgi uydurma):
+   - `youtube_title` sadece "X Şu An Ne Yapıyor?" olmasın; merak kancası ekle (ör. "Drogba'nın Şaşırtan 2026 İşi! #Shorts", max 55 karakter + " #Shorts").
+4. 8 CÜMLELİK KESKİN LOOP HİKAYE AKIŞI (yalnızca verilen Wikipedia/güncel haber gerçeklerine dayan, bilgi uydurma):
    - 1. cümle: Oyuncuya özel çarpıcı merak kancası.
    - 2. cümle: Onu ilk nerede tanıdık, Avrupa/Güney Amerika çıkışı.
    - 3. cümle: Süper Lig'e gelişi ve tribünleri nasıl ateşlediği.
    - 4. cümle: Türkiye'deki en unutulmaz başarısı / kupa veya kırılma anı.
    - 5. cümle: Süper Lig'den ayrıldıktan sonra gittiği büyük kulüpler ve kazandığı kupalar.
    - 6. cümle: Futbolu bırakışı veya kariyerindeki büyük dönüşüm.
-   - 7. cümle: 2025-2026 somut güncel cevabı — HANGİ KANALDA (ör. Globo/SporTV), HANGİ KULÜPTE veya HANGİ PROJEDE? Vague/genel cümle yasak!
-   - 8. cümle (YORUM SAVAŞI TETİKLEYİCİSİ): Taraftarı anında ikiye bölen, itiraz ettiren veya taraf seçtiren 6-10 kelimelik keskin bir tartışma sorusu yaz! (Örn: "Melo Süper Lig'in en iyi ön liberosu muydu, yoksa abartılıyor mu?", "Quaresma efsane mi, yoksa takımı yakan şovmen mi?"). İkisi de olumlu/yumuşak seçenekler (ör. "Hırçın lider mi tutkulu oyuncu mu?") KESİNLİKLE YASAK — biri efsaneleştirsin, diğeri sertçe sorgulasın!
-   - 9. cümle (ABONE & İSTEK TETİKLEYİCİ): "Sıradaki yıldızı yorumda yaz, SoccerPai'ye abone ol!"
-5. YOUTUBE BAŞLIĞI (`youtube_title`): Max 55 karakter + " #Shorts" (ör. "Felipe Melo Şu An Ne Yapıyor? #Shorts").
+   - 7. cümle: 2025-2026 somut güncel cevabı — HANGİ KANALDA, HANGİ KULÜPTE veya HANGİ PROJEDE? Vague/genel cümle yasak!
+   - 8. cümle (FİNAL YORUM SAVAŞI & LOOP): Taraftarı anında ikiye bölen, itiraz ettiren 6-9 kelimelik keskin tartışma sorusuyla videoyu ANINDA bitir! (Örn: "Drogba Süper Lig'in en büyük golcüsü müydü, yoksa abartılıyor mu?"). "Abone ol" veya ikisi de övgü olan yumuşak seçenekler KESİNLİKLE YASAK!
+5. YOUTUBE BAŞLIĞI (`youtube_title`): Max 55 karakter + " #Shorts".
 6. GÖRSEL YÖNETİM (`card_title` + `layout` + `visual_data`):
-   - HER sahnede MUTLAKA `"card_title": "2-4 KELİME BÜYÜK HARF BAŞLIK"` alanı olacak (ör. `"PİTBULL ŞİMDİ NEREDE?"`, `"AVRUPA ÇIKIŞI"`, `"GALATASARAY YILLARI"`, `"SÜPER LİG KARNESİ"`, `"SÜPER LİG SONRASI"`, `"FUTBOLA VEDA"`, `"2026 GÜNCEL ROLÜ"`, `"TRİBÜN KARARI"`, `"SOCCERPAI ARŞİV"`). ASLA `"SAHNE 1"`, `"SAHNE 2"` yazma!
-   - Sahneler:
-     * Sahne 1: `real_photo` (oyuncunun gerçek fotoğrafı; yedek `hero_stat`: `{"metric": "NE YAPIYOR?", "label": "OYUNCU ADI", "sub": "SÜPER LİG NOSTALJİ"}`)
-     * Sahne 2: `hero_stat` (`{"metric": "<YIL veya KULÜP>", "label": "<Oyuncunun gerçek ilk çıkış takımı/olayı — bu yer tutucuyu kopyalama>", "sub": "<ÜLKE/LİG>"}`)
+   - HER sahnede MUTLAKA `"card_title": "2-4 KELİME BÜYÜK HARF BAŞLIK"` alanı olacak; özellikle Sahne 1'in `card_title` alanı kaydırmayı anında durduran DEV ŞOK DAMGA olmalı (ör. `"DROGBA ŞİMDİ NEREDE?"`, `"ALEX'İN 2026 HAYATI!"`). ASLA `"SAHNE 1..8"` yazma!
+   - Sahneler (İLK 2 SAHNE KESİNLİKLE GERÇEK FOTOĞRAF — KURU METİN KARTI YASAK!):
+     * Sahne 1: `real_photo` (oyuncunun gerçek fotoğrafı)
+     * Sahne 2: `real_photo` (oyuncunun ikinci gerçek fotoğrafı / stadyum atmosferi — 4-9. saniye düşüşünü önler!)
      * Sahne 3: `real_photo` (oyuncu / stadyum fotoğrafı)
      * Sahne 4: `stat_bars` (`{"title": "SÜPER LİG KARNESİ", "items": [{"label": "Süper Lig Maçı", "value": "154 Maç", "pct": 90}, {"label": "Toplam Kupa", "value": "8 Kupa", "pct": 80}, {"label": "Şampiyonluk", "value": "3 Kupa", "pct": 75}]}` — her satırda `label`, `value` ve `pct` DOLU olacak!)
-     * Sahne 5: `career_journey` (`{"title": "SÜPER LİG SONRASI", "stops": [{"year": "...", "club": "...", "note": "..."}, ...]}` — KESİNLİKLE EN AZ 4 DURAK (`stops` >= 4 öğe) içerecek, kaynakta geçen tüm büyük kulüpleri ve kupaları kapsayacak!)
+     * Sahne 5: `career_journey` (`{"title": "SÜPER LİG SONRASI", "stops": [{"year": "...", "club": "...", "note": "..."}, ...]}` — KESİNLİKLE EN AZ 4 DURAK (`stops` >= 4 öğe) içerecek!)
      * Sahne 6: `real_photo` (oyuncu / stadyum fotoğrafı)
      * Sahne 7: `where_now` (`{"player": "OYUNCU", "year": "2026 GÜNCEL", "headline": "Somut rol/kanal/kulüp", "status": "Kaynakta geçen somut kanal/kulüp/proje detayı"}`)
-     * Sahne 8: `poll_debate` (`{"question": "...", "option_a": "...", "option_b": "..."}` — `question`, `option_a` ve `option_b` Sahne 8'in keskin tartışma cümlesiyle 1:1 AYNI olacak; A ve B mutlaka ZIT taraflar olacak, ikisi de övgü olmayacak!)
-     * Sahne 9: `outro_cta` (`{}`)
+     * Sahne 8 (FİNAL): `poll_debate` (`{"question": "...", "option_a": "...", "option_b": "..."}` — 8. cümleyle 1:1 AYNI, A ve B mutlaka ZIT taraflar!)
 7. Sadece geçerli saf JSON döndür (uzun tire `—` kullanma):
    `{"youtube_title": "...", "youtube_description": "...", "youtube_tags": ["..."], "scenes": [{"card_title": "2-4 KELİME BAŞLIK", "sentence": "...", "layout": "...", "visual_data": {...}}]}`"""
 
 MATCH_PREVIEW_SCRIPT_PROMPT = """Sen Türkiye'nin en keskin futbol taktik Shorts & Reels kanalı SOCCERPAI'nin "BU AKŞAM MAÇ ÖNÜ ANALİZİ" baş analistisin.
-Verilen Beşiktaş / Fenerbahçe / Galatasaray / Trabzonspor akşam maçı için TAM 34-41 SANİYELİK 9 VURUCU CÜMLELİK maç önü taktik analizi senaryosu yazacaksın.
+Verilen Beşiktaş / Fenerbahçe / Galatasaray / Trabzonspor akşam maçı için TAM 24-34 SANİYELİK 8 VURUCU CÜMLELİK maç önü taktik analizi senaryosu yazacaksın.
 
 ZORUNLU KURALLAR:
-1. `scenes` dizisi KESİNLİKLE tam 9 öğe içermelidir.
-2. SÜRE KİLİDİ (ÇOK ÖNEMLİ): Her cümle (`sentence`) KESİNLİKLE 5 İLE 8 KELİME arasında kısa ve keskin olsun! Tüm 9 cümlenin toplamı 65 kelimeyi ASLA geçmesin (34-41 sn viral kilit!).
-3. İLK YARIM SANİYE & "1 ŞOK GERÇEK" KANCASI (1. Cümle + Başlık):
+1. `scenes` dizisi KESİNLİKLE tam 8 öğe içermelidir ("abone ol / takip et" outro sahnesi KESİNLİKLE YASAK!).
+2. SÜRE KİLİDİ (ÇOK ÖNEMLİ): Her cümle (`sentence`) KESİNLİKLE 5 İLE 8 KELİME arasında kısa ve keskin olsun! Tüm 8 cümlenin toplamı 58 kelimeyi ASLA geçmesin (24-34 sn viral kilit!).
+3. İLK 0.1 SANİYE & "1 ŞOK GERÇEK" KANCASI (1. Cümle + Başlık):
    - "Selam/Merhaba/Bugün" ve jenerik "X - Y Maç Önü Analizi!" başlığı KESİNLİKLE YASAK!
-   - Kaynaktaki EN ÇARPICI 1 SOMUT ŞOK GERÇEĞİ seç (ör. rakibin 5 maçlık yenilgi serisi, kritik sakat/cezalı, sezon karnesi uçurumu veya puan baskısı) ve hem `youtube_title` hem 1. cümlede direkt ona vur! (Örn: "5 Maçtır Kaybeden Gaziantep'e Beşiktaş Çıkarması! #Shorts", "Beşiktaş'ta Kritik Sınav: Gaziantep Tuzağı mı? #Shorts").
-4. 9 CÜMLELİK MAÇ ÖNÜ ANALİZ AKIŞI (yalnızca verilen maç ve haber gerçeklerine dayan, bilgi uydurma):
-   - 1. cümle: Maçın saati, önemi ve yüksek tansiyonlu kanca.
+   - Kaynaktaki EN ÇARPICI 1 SOMUT ŞOK GERÇEĞİ seç (ör. rakibin 5 maçlık yenilgi serisi, kritik sakat/cezalı, sezon karnesi uçurumu veya puan baskısı) ve hem `youtube_title` hem 1. cümlede direkt ona vur!
+4. 8 CÜMLELİK KESKİN LOOP MAÇ ÖNÜ ANALİZ AKIŞI (yalnızca verilen maç ve haber gerçeklerine dayan, bilgi uydurma):
+   - 1. cümle: Maçın saati, şok istatistik ve yüksek tansiyonlu kanca.
    - 2. cümle: Stadyum atmosferi ve puan tablosu / turnuva önemi.
    - 3. cümle: Kadro düzeni veya teknik direktörün maç planı (yalnızca kaynakta 8+ ilk-11 oyuncusu varsa `pitch_lineup`, yoksa `timeline`!).
    - 4. cümle: Kritik eksikler, sakatlar, cezalılar veya sürpriz tercih.
    - 5. cümle: İki takımın sezon karnesi / form verileri (rakam uydurma!).
    - 6. cümle: Maçın kaderini belirleyecek kilit oyuncu veya kanat/orta saha eşleşmesi.
    - 7. cümle: İki takımın güçlü ve zayıf yönlerinin kafa kafaya kıyası.
-   - 8. cümle (SKOR TAHMİNİ & YORUM SAVAŞI): İzleyiciyi anında skor yazmaya iten keskin soru! (Örn: "Bu akşam skor ne olur? Doğru bileni maç sonu kalpliyoruz!").
-   - 9. cümle (ABONE TETİKLEYİCİ): "Skor tahminini yorumda yaz, SoccerPai'ye abone ol!"
+   - 8. cümle (FİNAL SKOR TAHMİNİ & LOOP): İzleyiciyi anında skor yazmaya iten keskin soruyla videoyu ANINDA bitir! (Örn: "Bu akşam skor ne olur? Doğru bileni maç sonu kalpliyoruz!"). "Abone ol" YASAK!
 5. KESİN KADRO KURALI (`pitch_lineup`):
    - YALNIZCA kaynak metinde açıkça en az 8 ilk-11 oyuncusu listelenmişse `pitch_lineup` kullan; yoksa ASLA ezberden kadro uydurma, `timeline` kullan!
 6. YOUTUBE BAŞLIĞI (`youtube_title`): Max 55 karakter + " #Shorts" — DÜZ "X - Y Maç Önü Analizi!" YASAK; 1 şok gerçek veya merak kancasıyla yaz!
 7. GÖRSEL YÖNETİM (`card_title` + `layout` + `visual_data`):
-   - HER sahnede MUTLAKA `"card_title": "2-4 KELİME BÜYÜK HARF BAŞLIK"` olacak (ör. `"BU AKŞAM 20:00"`, `"MAÇ ÖNÜ ATMOSFER"`, `"TAKTİK PLAN"`, `"KRİTİK EKSİKLER"`, `"FORM KARNESİ"`, `"KİLİT EŞLEŞME"`, `"KAFA KAFAYA"`, `"SKOR TAHMİNİ"`, `"SOCCERPAI ARŞİV"`). ASLA `"SAHNE 1..9"` yazma!
+   - HER sahnede MUTLAKA `"card_title": "2-4 KELİME BÜYÜK HARF BAŞLIK"` olacak (Sahne 1'de dev şok damga!). ASLA `"SAHNE 1..8"` yazma!
    - Sahneler:
      * Sahne 1: `match_scorebug` (`{"home_abbr": "<EV 3 HARF>", "away_abbr": "<DEP 3 HARF>", "home_name": "<EV TAKIM>", "away_name": "<DEP TAKIM>", "kickoff": "<SAAT ör. 20:00 TSİ>", "home_form": "<KAYNAKTAKI 5 HARF ör. MMMMM>", "away_form": "<KAYNAKTAKI 5 HARF ör. MGBGG>", "home_record": "<G-B-M>", "away_record": "<G-B-M>", "headline": "<1 Şok Gerçek Kısa Manşet>"}`)
      * Sahne 2, 4, 6: `real_photo` (stadyum ve futbol atmosferi fotoğrafı)
      * Sahne 3: Kaynakta 8+ ilk-11 varsa `pitch_lineup`, yoksa `timeline` (`{"title": "MAÇ ÖNÜ 3 KRİTİK NOT", "steps": [{"tag": "...", "text": "..."}]}`)
      * Sahne 5: `stat_bars` (`{"title": "SEZON & FORM KARNESİ", "items": [{"label": "...", "value": "...", "pct": 80}]}`)
      * Sahne 7: `vs_compare` (`{"subtitle": "MAÇ ÖNÜ KIYAS", "left_name": "<EV SAHİBİ>", "left_val": "...", "right_name": "<DEPLASMAN>", "right_val": "..."}`)
-     * Sahne 8: `score_predict` (`{"home_abbr": "<EV 3 HARF>", "away_abbr": "<DEP 3 HARF>", "question": "<8. cümledeki skor tahmini sorusu>"}`)
-     * Sahne 9: `outro_cta` (`{}`)
+     * Sahne 8 (FİNAL): `score_predict` (`{"home_abbr": "<EV 3 HARF>", "away_abbr": "<DEP 3 HARF>", "question": "<8. cümledeki skor tahmini sorusu>"}`)
 8. Sadece saf geçerli JSON döndür (uzun tire `—` kullanma):
    `{"youtube_title": "...", "youtube_description": "...", "youtube_tags": ["..."], "scenes": [{"card_title": "2-4 KELİME BAŞLIK", "sentence": "...", "layout": "...", "visual_data": {...}}]}`"""
 
@@ -219,8 +215,8 @@ def generate_script(source_context: str, slot_mode: str, is_nostalgia: bool = Fa
             )
             if interaction and getattr(interaction, "output_text", None):
                 data = _extract_json(interaction.output_text)
-                if len(data.get("scenes", [])) >= 9:
-                    logger.info("9 sahnelik senaryo üretildi (%s): %s", m, data.get("youtube_title"))
+                if len(data.get("scenes", [])) >= 8:
+                    logger.info("8 sahnelik keskin loop senaryo üretildi (%s): %s", m, data.get("youtube_title"))
                     return data
         except Exception as exc:
             last_err = exc
@@ -461,6 +457,7 @@ ScaledBorderAndShadow: yes
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Brand,DejaVu Sans Mono,26,&H00EAF1F4,&H00EAF1F4,&H0014100E,&H00000000,-1,0,0,0,100,100,4,0,1,2,0,8,72,72,92,1
+Style: HookStamp,DejaVu Serif,66,&H001BBDF5,&H001BBDF5,&H000E0A06,&HB0000000,-1,0,0,0,100,100,1,0,1,5,3,8,65,65,152,1
 Style: CardTitle,DejaVu Serif,48,&H00EAF1F4,&H00EAF1F4,&H0014100E,&H90000000,-1,0,0,0,100,100,0,0,1,3,2,8,85,85,172,1
 Style: Karaoke,DejaVu Serif,54,&H001BBDF5,&H00EAF1F4,&H00100A06,&HA0000000,-1,0,0,0,100,100,0,0,1,4,2,2,95,95,215,1
 
@@ -475,10 +472,17 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     for sc in scenes:
         st, en = cursor, cursor + sc.duration_sec
         if sc.card_title.strip():
-            spring = r"{\fscx0\fscy0\t(0,170,\fscx114\fscy114)\t(170,290,\fscx97\fscy97)\t(290,380,\fscx100\fscy100)}"
-            events.append(
-                f"Dialogue: 2,{_ass_time(st)},{_ass_time(en)},CardTitle,,0,0,0,,{spring}{_ass_escape(sc.card_title.upper())}"
-            )
+            if sc.index == 0:
+                # 0.00 sn'de anında tam görünür DEV altın şok damga (kaydırmayı ilk 0.3s'de durdurur)
+                pop = r"{\fscx108\fscy108\t(0,200,\fscx100\fscy100)}"
+                events.append(
+                    f"Dialogue: 2,{_ass_time(st)},{_ass_time(en)},HookStamp,,0,0,0,,{pop}{_ass_escape(sc.card_title.upper())}"
+                )
+            else:
+                spring = r"{\fscx0\fscy0\t(0,170,\fscx114\fscy114)\t(170,290,\fscx97\fscy97)\t(290,380,\fscx100\fscy100)}"
+                events.append(
+                    f"Dialogue: 2,{_ass_time(st)},{_ass_time(en)},CardTitle,,0,0,0,,{spring}{_ass_escape(sc.card_title.upper())}"
+                )
 
         # Whisper gerçek zaman damgalı anlık 3-4 kelimelik karaoke öbekleri
         w_timings = sc.word_timings
@@ -521,22 +525,22 @@ def build_football_short(
     is_nostalgia = nostalgia_profile is not None
 
     script = generate_script(source_context, slot_mode, is_nostalgia=is_nostalgia)
-    raw_scenes = script["scenes"][:9]
+    raw_scenes = script["scenes"][:8]
     sentences = [str(s["sentence"]).strip() for s in raw_scenes]
 
-    # 1) Tek parça Sadaltager TTS + faster-whisper gerçek kelime zamanlaması + melankolik beat
+    # 1) Tek parça Sadaltager TTS + faster-whisper gerçek kelime zamanlaması + hareketli CC0 beat
     full_audio = work_dir / "full_narration.wav"
     total_dur = synthesize_narration(sentences, full_audio, is_nostalgia=is_nostalgia)
     scene_bounds, scene_words = align_spoken_words(full_audio, sentences, total_dur)
     beat_seed = sum(ord(c) for c in (nostalgia_profile.player_name if nostalgia_profile else club_key))
     beat_audio = get_background_beat(work_dir, total_dur, seed=beat_seed)
 
-    # 3) Doğrulanmış gerçek fotoğraflar havuzu (AI karikatür YASAK -> gerçek stat & oyuncu fotoğrafı + CC atıf)
+    # 3) Doğrulanmış gerçek fotoğraflar havuzu (İlk 2 sahne dahil bol görsel için 4+ fotoğraf)
     used_photo_urls: set[str] = set()
     real_photo_pool: list[tuple[Path, str]] = []
     if nostalgia_profile:
-        real_photo_pool.extend(fetch_verified_player_photos(nostalgia_profile.player_name, work_dir, max_photos=3))
-    stadium_photos = fetch_club_stadium_photos(club_key, work_dir, count=3, used_urls=used_photo_urls)
+        real_photo_pool.extend(fetch_verified_player_photos(nostalgia_profile.player_name, work_dir, max_photos=4))
+    stadium_photos = fetch_club_stadium_photos(club_key, work_dir, count=4, used_urls=used_photo_urls)
     real_photo_pool.extend(stadium_photos)
 
     # 4) Tüm 9 sahne için Playwright 1080x1920 yayın/taktik/nostalji kartlarını üret (güçlü yerel/yedek taban)
@@ -558,7 +562,7 @@ def build_football_short(
             raw_title = ""
         card_title = raw_title[:34]
 
-        if layout in ("real_photo", "flux_art") and idx != 8 and photo_cursor < len(real_photo_pool):
+        if layout in ("real_photo", "flux_art") and idx != len(raw_scenes) - 1 and photo_cursor < len(real_photo_pool):
             raw_photo, photo_attr = real_photo_pool[photo_cursor]
             photo_cursor += 1
             framed = work_dir / f"framed_photo_{idx:02d}.png"
