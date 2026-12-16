@@ -499,7 +499,7 @@ def render_broadcast_frames(scene_specs: list[dict], club_key: str, work_dir: Pa
                 light_paper = layout in ("career_journey", "stat_bars")
                 css = _editorial_css(primary, secondary, light_paper=light_paper)
 
-                if idx == len(scene_specs) - 1 or layout == "outro_cta":
+                if layout == "outro_cta":
                     inner = _render_outro_cta(primary, secondary)
                 elif layout == "pitch_lineup":
                     inner = _render_pitch_lineup(data, primary, secondary, club_name, idx)
