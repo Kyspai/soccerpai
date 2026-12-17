@@ -28,6 +28,7 @@ CLUB_THEMES = {
     "besiktas": ("#111317", "#E5E7EB", "#EF4444", "BEŞİKTAŞ"),
     "trabzonspor": ("#7A1228", "#38BDF8", "#FACC15", "TRABZONSPOR"),
     "milli_takim": ("#C8102E", "#FFFFFF", "#F59E0B", "A MİLLİ TAKIM"),
+    "euro_giant": ("#0F172A", "#F59E0B", "#38BDF8", "AVRUPA FUTBOLU"),
     "default": ("#064E3B", "#10B981", "#F59E0B", "SOCCERPAI"),
 }
 
@@ -37,6 +38,7 @@ _CLUB_KEYWORDS = {
     "besiktas": ("beşiktaş", "besiktas", "kara kartal", "siyah-beyazlı", "tüpraş stadyumu", "vodafone park", "inönü"),
     "trabzonspor": ("trabzonspor", "bordo-mavili", "papara park", "şenol güneş", "akyazı"),
     "milli_takim": ("milli takım", "ay-yıldız", "a milli", "montella", "arda güler", "kenan yıldız", "hakan çalhanoğlu", "euro 2028", "dünya kupası"),
+    "euro_giant": ("real madrid", "barcelona", "manchester city", "liverpool", "arsenal", "chelsea", "manchester united", "bayern münih", "bayern munich", "psg", "juventus", "inter", "milan", "el clasico", "premier lig", "la liga"),
 }
 
 _HIGH_VIRAL_KW = (
@@ -69,11 +71,31 @@ _BIG4_ESPN_PATTERNS = {
     "trabzonspor": ("trabzonspor",),
 }
 
+_BORING_CORP_KW = (
+    "fifa'dan", "fifa ", "tff yönetim", "tff'den", "dev fon", "milyon dolarlık fon",
+    "bütçe", "genel kurul", "kongre", "sponsorluk anlaşması", "akademide", "altyapı projesi",
+    "toplantı yapıldı", "ziyaret etti", "taziye", "doğum günü", "başsağlığı",
+)
+
+_EURO_GIANTS = (
+    "real madrid", "barcelona", "atletico madrid", "atlético madrid",
+    "manchester city", "liverpool", "arsenal", "chelsea", "manchester united",
+    "bayern munich", "bayern münchen", "borussia dortmund",
+    "paris saint-germain", "psg",
+    "inter", "internazionale", "ac milan", "juventus", "napoli",
+)
+
+_TURKISH_STAR_EURO_CLUBS = ("real madrid", "juventus", "inter", "internazionale")
+
 _ESPN_LEAGUES = (
     ("tur.1", "Trendyol Süper Lig"),
     ("uefa.champions", "UEFA Şampiyonlar Ligi"),
     ("uefa.europa", "UEFA Avrupa Ligi"),
     ("uefa.europa.conf", "UEFA Konferans Ligi"),
+    ("eng.1", "Premier Lig"),
+    ("esp.1", "La Liga"),
+    ("ita.1", "Serie A"),
+    ("ger.1", "Bundesliga"),
     ("tur.cup", "Ziraat Türkiye Kupası"),
 )
 
@@ -183,11 +205,16 @@ def _score_story(title: str, summary: str, club_key: str) -> float:
         score += 18.0
     elif club_key in ("milli_takim", "trabzonspor"):
         score += 14.0
+    elif club_key == "euro_giant":
+        score += 15.0
     for kw in _HIGH_VIRAL_KW:
         if kw in low:
             score += 6.0
     if re.search(r"\d+\s*(milyon|euro|avro|gol|asist|puan)", low):
         score += 5.0
+    # Kurumsal FIFA / TFF fon, kongre, bütçe, ziyaret haberlerini sertçe aşağı it
+    if any(bk in low for bk in _BORING_CORP_KW):
+        score -= 22.0
     return score
 
 
@@ -293,11 +320,28 @@ def _match_big4_key(team_name: str) -> Optional[str]:
     return None
 
 
+def _is_euro_giant(team_name: str) -> bool:
+    low = team_name.lower()
+    # "Inter Miami" gibi MLS/alakasız takımları karıştırma
+    if "miami" in low:
+        return False
+    return any(g in low for g in _EURO_GIANTS)
+
+
+def _has_turkish_star_club(team_name: str) -> bool:
+    low = team_name.lower()
+    if "miami" in low:
+        return False
+    return any(g in low for g in _TURKISH_STAR_EURO_CLUBS)
+
+
 def find_tonight_big4_match(stories: list[FootballStory]) -> Optional[MatchPreview]:
     """
-    Bugün (TR saatine göre) Beşiktaş, Fenerbahçe, Galatasaray veya Trabzonspor'un
-    henüz başlamamış maçı varsa ESPN canlı fikstür API'sinden doğrular ve
-    bugünkü RSS maç önü haberleriyle zenginleştirip MatchPreview döndürür.
+    Bugün (TR saatine göre) Beşiktaş, Fenerbahçe, Galatasaray, Trabzonspor
+    VEYA Avrupa'nın dev kulüplerinin (Real Madrid, Barcelona, Man City, Liverpool,
+    Arsenal, Bayern, PSG, Inter, Juventus vb.) henüz başlamamış maçı varsa
+    ESPN canlı fikstür API'sinden doğrular ve öncelik sırasıyla MatchPreview döndürür.
+    Öncelik: Süper Lig Büyük-4 Derbisi > Türk Takımı Avrupa > Türk Büyük-4 Lig > Avrupa Devleri Kapışması > Türk Yıldızlı Avrupa Devi > Avrupa Devi.
     """
     now_tr = datetime.now(timezone.utc) + timedelta(hours=3)
     today_ymd = now_tr.strftime("%Y%m%d")
@@ -322,9 +366,13 @@ def find_tonight_big4_match(stories: list[FootballStory]) -> Optional[MatchPrevi
                 away_c = next((c for c in competitors if c.get("homeAway") == "away"), competitors[1])
                 home_name = ((home_c.get("team") or {}).get("displayName") or "").strip()
                 away_name = ((away_c.get("team") or {}).get("displayName") or "").strip()
+
                 home_key = _match_big4_key(home_name)
                 away_key = _match_big4_key(away_name)
-                if not home_key and not away_key:
+                home_euro = _is_euro_giant(home_name)
+                away_euro = _is_euro_giant(away_name)
+
+                if not (home_key or away_key or home_euro or away_euro):
                     continue
 
                 # Maç başlama saati (UTC -> TR +3)
@@ -345,14 +393,27 @@ def find_tonight_big4_match(stories: list[FootballStory]) -> Optional[MatchPrevi
                 home_form = _tr_form(home_c.get("form", ""))
                 away_form = _tr_form(away_c.get("form", ""))
 
-                # Öncelik: Büyük-4 derbisi (100) > Avrupa kupası (80) > Süper Lig (60)
-                prio = 60
+                # Öncelik:
+                # 120: Süper Lig Büyük-4 Derbisi
+                # 100: Türk Büyük-4 Avrupa Kupası
+                # 90:  Türk Büyük-4 Lig/Kupa
+                # 85:  Avrupa Devleri Kapışması (2 dev birden, ör. Real-Barca / City-Arsenal)
+                # 75:  Türk Yıldızlı Avrupa Devi (Real Madrid / Juventus / Inter)
+                # 65:  Tek Avrupa Devi (UCL / Premier Lig / La Liga / Serie A / Bundesliga)
                 if home_key and away_key:
+                    prio = 120
+                elif (home_key or away_key) and slug.startswith("uefa."):
                     prio = 100
-                elif slug.startswith("uefa."):
-                    prio = 80
+                elif home_key or away_key:
+                    prio = 90
+                elif home_euro and away_euro:
+                    prio = 85
+                elif _has_turkish_star_club(home_name) or _has_turkish_star_club(away_name):
+                    prio = 75
+                else:
+                    prio = 65
 
-                club_key = home_key or away_key or "default"
+                club_key = home_key or away_key or "euro_giant"
                 candidates.append(
                     (
                         prio,
@@ -376,7 +437,7 @@ def find_tonight_big4_match(stories: list[FootballStory]) -> Optional[MatchPrevi
             logger.debug("ESPN fikstür okunamadı (%s): %s", slug, exc)
 
     if not candidates:
-        logger.info("Bugün için (%s) Beşiktaş/Fenerbahçe/Galatasaray/Trabzonspor maçı bulunamadı.", today_ymd)
+        logger.info("Bugün için (%s) Büyük-4 veya Avrupa devi maçı bulunamadı.", today_ymd)
         return None
 
     candidates.sort(key=lambda x: x[0], reverse=True)
