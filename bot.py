@@ -73,7 +73,7 @@ def _resolve_slot() -> str:
         return "nostalgia"
     tr_hour = (datetime.now(timezone.utc) + timedelta(hours=3)).hour
     if tr_hour < 15:
-        return "transfer"
+        return "nostalgia"
     if tr_hour < 20:
         return "matchday"
     return "nostalgia"
