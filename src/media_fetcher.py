@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Optional
 
 import requests
-from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 
 from config import USER_AGENT
 
@@ -270,51 +270,32 @@ def prepare_wide_editorial_frame(
     accent_hex: str = "#F59E0B",
 ) -> Path:
     """
-    TÜM gerçek fotoğrafları (dikey portre dahil!) yüz/alın kesilmeden 1620x2880 (1.5x supersampled)
-    9:16 keskin kenarlı editoryal spor dergisi plakasına yerleştirir:
-    - Arkada koyu mat (%22 parlaklık) bulanık atmosfer zemini
-    - Ortada üst drawbox (y=0..458) ve alt altyazı bandından (y=2205..2880) tamamen izole
-      güvenli orta pencere (y=495..2175, yani 1080x1920'de y=330..1450) içinde 0px mimari çerçeve.
+    Tüm gerçek fotoğrafları ortaya kare kutu koymak yerine TAM EKRAN 1080x1920 (9:16 full-bleed)
+    sığdırır. Üst ağırlıklı odak (centering=(0.5, 0.22)) sayesinde futbolcu yüzü ve forması
+    kesilmeden ekranı uçtan uca doldurur; üst/alt yumuşak sinematik vinyet ile başlık ve
+    karaoke altyazı net okunur.
     """
-    cw, ch = 1620, 2880
+    cw, ch = 1080, 1920
     im = Image.open(src_img).convert("RGB")
-    im = ImageEnhance.Contrast(im).enhance(1.06)
-    iw, ih = im.size
-    accent_rgb = _parse_hex_rgb(accent_hex)
+    im = ImageEnhance.Contrast(im).enhance(1.08)
+    im = ImageEnhance.Color(im).enhance(1.06)
 
-    scale_bg = max(cw / iw, ch / ih)
-    bg = im.resize((int(iw * scale_bg), int(ih * scale_bg)), Image.Resampling.LANCZOS)
-    left = (bg.width - cw) // 2
-    top = (bg.height - ch) // 2
-    bg = bg.crop((left, top, left + cw, top + ch))
-    bg = bg.filter(ImageFilter.GaussianBlur(radius=48))
-    bg = ImageEnhance.Brightness(bg).enhance(0.22)
+    # Tam ekran 9:16 kaplama (yüz ve forma odaklı üst-orta hizalama, sıfır siyah bar / sıfır kare kutu)
+    canvas = ImageOps.fit(im, (cw, ch), method=Image.Resampling.LANCZOS, centering=(0.5, 0.22)).convert("RGBA")
 
-    # Güvenli orta pencere: 1620x2880'de y=495..2175 (1080x1920'de y=330..1450) -> sıfır yüz/alın kırpması!
-    safe_top = 495
-    safe_bottom = 2175
-    safe_h = safe_bottom - safe_top
-    max_fw = int(cw * 0.90)
-    max_fh = safe_h - 40  # çerçeve payı dahil (üst/alt 20px)
-    fit_scale = min(max_fw / iw, max_fh / ih)
-    fw, fh = max(1, int(iw * fit_scale)), max(1, int(ih * fit_scale))
-    fg = im.resize((fw, fh), Image.Resampling.LANCZOS)
+    # Üst (başlık) ve alt (karaoke altyazı) için sert siyah kutu yerine yumuşak sinematik vinyet
+    grad = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+    gdraw = ImageDraw.Draw(grad)
+    top_h = 340
+    for y in range(top_h):
+        alpha = int(165 * ((1.0 - y / float(top_h)) ** 1.6))
+        gdraw.line([(0, y), (cw, y)], fill=(8, 10, 14, alpha))
+    bot_h = 460
+    for i in range(bot_h):
+        y = ch - bot_h + i
+        alpha = int(195 * ((i / float(bot_h)) ** 1.5))
+        gdraw.line([(0, y), (cw, y)], fill=(8, 10, 14, alpha))
 
-    px = (cw - fw) // 2
-    py = safe_top + (safe_h - fh) // 2
-
-    draw = ImageDraw.Draw(bg)
-    # Keskin 0px mimari baskı çerçevesi + kulüp renginde sol vurgu şeridi
-    draw.rectangle(
-        [(px - 10, py - 10), (px + fw + 10, py + fh + 10)],
-        fill=(14, 16, 20),
-        outline=(244, 241, 234),
-        width=2,
-    )
-    draw.rectangle(
-        [(px - 10, py - 10), (px + 2, py + fh + 10)],
-        fill=accent_rgb,
-    )
-    bg.paste(fg, (px, py))
-    bg.save(out_img, format="PNG")
+    final_img = Image.alpha_composite(canvas, grad).convert("RGB")
+    final_img.save(out_img, format="PNG")
     return out_img
