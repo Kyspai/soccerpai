@@ -312,3 +312,94 @@ def fetch_verified_player_photos(player_name: str, work_dir: Path, max_photos: i
     except Exception as exc:
         logger.debug("Oyuncu fotoğrafı alınamadı (%s): %s", player_name, exc)
     return saved
+
+
+def fetch_scene_specific_photo(
+    scene_query: str,
+    required_player: str,
+    work_dir: Path,
+    out_name: str,
+    used_urls: set[str],
+) -> Optional[tuple[Path, str]]:
+    """
+    Sahneye özel 'Oyuncu + Kulüp' (ör. 'Didier Drogba Galatasaray', 'Mbaye Diagne Kasimpasa')
+    araması yapar; boş stat yerine oyuncunun o kulüp formalı gerçek fotoğrafını önceliklendirir.
+    """
+    raw_q = (scene_query or "").strip()
+    if not raw_q:
+        return None
+
+    ascii_q = _normalize_ascii(raw_q)
+    surname = ""
+    if required_player:
+        surname = re.sub(r"[^a-z]", "", _normalize_ascii(required_player.split()[-1]))
+        if len(surname) < 3:
+            surname = re.sub(r"[^a-z]", "", _normalize_ascii(required_player))
+
+    # Sorgudaki kulüp/anahtar kelimeleri puanla (hem soyadı hem kulüp geçen fotoğraf 1. öncelik!)
+    q_tokens = [t for t in re.findall(r"[a-z]{4,}", ascii_q) if t not in ("football", "soccer", "match", "player", "futbol")]
+
+    try:
+        resp = requests.get(
+            "https://commons.wikimedia.org/w/api.php",
+            headers={"User-Agent": USER_AGENT},
+            params={
+                "action": "query",
+                "generator": "search",
+                "gsrnamespace": 6,
+                "gsrsearch": f"{ascii_q} filetype:bitmap",
+                "gsrlimit": 14,
+                "prop": "imageinfo",
+                "iiprop": "url|size|mime|extmetadata",
+                "iiurlwidth": 1200,
+                "format": "json",
+            },
+            timeout=15,
+        )
+        if resp.status_code != 200:
+            return None
+        pages = resp.json().get("query", {}).get("pages", {})
+        ranked: list[tuple[int, str, dict, str]] = []
+        for page in pages.values():
+            title_raw = str(page.get("title") or "")
+            infos = page.get("imageinfo") or []
+            if not infos:
+                continue
+            info = infos[0]
+            if (info.get("mime") or "").lower() not in ("image/jpeg", "image/png"):
+                continue
+            extmeta = info.get("extmetadata") or {}
+            ok_lic, lic_label = _is_safe_commons_license(extmeta)
+            if not ok_lic:
+                continue
+            url = info.get("thumburl") or info.get("url")
+            if not url or url in used_urls:
+                continue
+            desc = str((extmeta.get("ImageDescription") or {}).get("value") or "")
+            haystack = _normalize_ascii(f"{title_raw} {desc}")
+            if surname and surname not in haystack:
+                continue
+            score = sum(10 for tok in q_tokens if tok in haystack)
+            if surname and surname in _normalize_ascii(title_raw):
+                score += 8
+            if score >= 8:
+                ranked.append((score, url, extmeta, lic_label))
+
+        ranked.sort(key=lambda x: x[0], reverse=True)
+        for score, url, extmeta, lic_label in ranked[:5]:
+            try:
+                dl = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=15)
+                if dl.status_code == 200 and len(dl.content) > 25_000:
+                    im = Image.open(io.BytesIO(dl.content)).convert("RGB")
+                    if im.size[0] >= 500 and im.size[1] >= 400:
+                        out = work_dir / out_name
+                        im.save(out, format="PNG")
+                        used_urls.add(url)
+                        attr = _format_commons_attribution(extmeta, lic_label)
+                        logger.info("Sahneye özel kulüp/oyuncu fotoğrafı bulundu (puan=%d, '%s'): %s", score, raw_q, attr)
+                        return (out, attr)
+            except Exception:
+                continue
+    except Exception as exc:
+        logger.debug("Sahneye özel fotoğraf araması başarısız (%s): %s", raw_q, exc)
+    return None
