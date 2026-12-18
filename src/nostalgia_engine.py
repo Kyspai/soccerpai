@@ -15,6 +15,7 @@ import unicodedata
 import urllib.parse
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Optional
 
 import feedparser
 import requests
