@@ -42,7 +42,7 @@ Verilen Türk futbolu haberinden TAM 24-34 SANİYELİK (sıkı viral loop!) 8 VU
 
 ZORUNLU KURALLAR:
 1. `scenes` dizisi KESİNLİKLE tam 8 öğe içermelidir (ne 7 ne 9 — "abone ol" outro sahnesi KESİNLİKLE YASAK!).
-2. SÜRE KİLİDİ (ÇOK ÖNEMLİ): Her cümle (`sentence`) KESİNLİKLE 5 İLE 8 KELİME arasında kısa ve keskin olsun! Tüm 8 cümlenin toplamı 58 kelimeyi ASLA geçmesin (24-34 sn viral kilit!).
+2. SÜRE KİLİDİ (TATLI NOKTA 27-34 SN): 1. cümle 4-6 kelimelik jet kanca olsun; 2-8. cümlelerin her biri 8-11 kelimelik somut, bilgi dolu ve akıcı olsun (toplam 62-76 kelime = 27-34 sn ideal watch-time, asla 15-20 sn'de çok kısa bitirme ve asla 42 sn'yi geçme!).
 3. İLK 0.1 SANİYE & "1 ŞOK GERÇEK" KURALI (1. Cümle + Başlık):
    - "Selam", "Merhaba", "Bugünkü haberimizde" gibi girişler ve jenerik başlıklar KESİNLİKLE YASAK!
    - İlk kelime doğrudan 1 somut şok gerçek, çarpıcı skor, bonservis rakamı veya kriz/bomba gelişme olsun.
@@ -77,7 +77,7 @@ Verilen eski/kült Süper Lig futbolcusunun hikayesini ve 2026 güncel durumunu 
 
 ZORUNLU KURALLAR:
 1. `scenes` dizisi KESİNLİKLE tam 8 öğe içermelidir ("abone ol / takip et" outro sahnesi KESİNLİKLE YASAK!).
-2. SÜRE & HIZ KİLİDİ (ÇOK ÖNEMLİ): Her cümle (`sentence`) KESİNLİKLE 4 İLE 8 KELİME arasında çok hızlı, net ve akıcı olsun! Tüm 8 cümlenin toplamı 55 kelimeyi ASLA geçmesin.
+2. SÜRE & HIZ KİLİDİ (TATLI NOKTA 27-34 SN): 1. cümle 3-5 kelimelik jet soru olsun ("Drogba şimdi ne yapıyor?"); 2-8. cümlelerin her biri 8-11 kelimelik bilgi dolu, sürükleyici hikâye cümlesi olsun (toplam 62-76 kelime = 27-34 sn ideal watch-time, asla 15-19 sn'de yarım kalmasın ve 42 sn'yi geçmesin!).
 3. ANINDA GİRİŞ KANCASI (1. Cümle — SIFIR YAVAŞLIK!):
    - "Selam/Merhaba", "şimdi bambaşka bir hayat yaşıyor", "bir zamanlar sahaları sallıyordu" gibi yavaş/edebi girişler KESİNLİKLE YASAK!
    - 1. cümle doğrudan 3-5 kelimelik jet soru olsun: ör. `"Drogba şimdi ne yapıyor?"`, `"Falcao şu an nerede?"`, `"Gomis şimdi ne iş yapıyor?"` — izleyici 1 saniyede konuyu anlayıp kilitlensin!
@@ -112,7 +112,7 @@ Verilen Süper Lig Büyük-4 veya Avrupa devi akşam maçı için TAM 24-34 SAN�
 
 ZORUNLU KURALLAR:
 1. `scenes` dizisi KESİNLİKLE tam 8 öğe içermelidir ("abone ol / takip et" outro sahnesi KESİNLİKLE YASAK!).
-2. SÜRE KİLİDİ (ÇOK ÖNEMLİ): Her cümle (`sentence`) KESİNLİKLE 5 İLE 8 KELİME arasında kısa ve keskin olsun! Tüm 8 cümlenin toplamı 56 kelimeyi ASLA geçmesin.
+2. SÜRE KİLİDİ (TATLI NOKTA 27-34 SN): 1. cümle 4-6 kelimelik jet kanca olsun; 2-8. cümlelerin her biri 8-11 kelimelik taktik/istatistik dolu olsun (toplam 62-76 kelime = 27-34 sn ideal watch-time, asla 18-20 sn'de kısa bitirme!).
 3. İLK 0.1 SANİYE & "1 ŞOK GERÇEK" KANCASI (1. Cümle + Başlık):
    - "Selam/Merhaba/Bugün" ve jenerik "X - Y Maç Önü Analizi!" başlığı KESİNLİKLE YASAK!
    - Kaynaktaki EN ÇARPICI 1 SOMUT ŞOK GERÇEĞİ seç ve 1. cümlede direkt ona vur!
