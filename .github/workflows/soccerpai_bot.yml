@@ -2,12 +2,8 @@ name: SoccerPai Shorts & Reels Otomasyonu
 
 on:
   schedule:
-    # 1) 12:12 TR -> Güncel Transfer & Kulüp Gündemi (:30 çarpışmasını önlemek için kaydırıldı)
-    - cron: "12 9 * * *"
-    # 2) 17:12 TR -> Maç Önü / Kulüp Gündemi & Taktik
-    - cron: "12 14 * * *"
-    # 3) 22:12 TR -> "Bu Oyuncu Şu An Ne Yapıyor?" Süper Lig Nostalji
-    - cron: "12 19 * * *"
+    # Günde 1 prime-time yayın (19:12 TR = 16:12 UTC) -> Yeni kanalda spam/0-view frenini engeller
+    - cron: "12 16 * * *"
   workflow_dispatch:
     inputs:
       slot_mode:
