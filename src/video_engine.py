@@ -81,7 +81,7 @@ ZORUNLU KURALLAR:
 3. ANINDA GİRİŞ KANCASI (1. Cümle — SIFIR YAVAŞLIK!):
    - "Selam/Merhaba", "şimdi bambaşka bir hayat yaşıyor", "bir zamanlar sahaları sallıyordu" gibi yavaş/edebi girişler KESİNLİKLE YASAK!
    - 1. cümle doğrudan 3-5 kelimelik jet soru olsun: ör. `"Drogba şimdi ne yapıyor?"`, `"Falcao şu an nerede?"`, `"Gomis şimdi ne iş yapıyor?"` — izleyici 1 saniyede konuyu anlayıp kilitlensin!
-   - `youtube_title` merak uyandırsın (ör. `"Drogba Şimdi Ne Yapıyor? #Shorts"`, max 55 karakter + `" #Shorts"`).
+   - `youtube_title` ASLA hep aynı `"X Şimdi Ne Yapıyor? #Shorts"` kalıbı olmasın (YouTube spam sayıyor)! Her oyuncuya özel, merak uyandıran özgün başlık yaz (ör. `"Kuyt'ın 2026'daki Şaşırtan Yeni İşi! #Shorts"`, `"Nani Futbolu Bırakınca Nereye Gitti? #Shorts"`, `"Drogba'nın Kimsenin Bilmediği 2026 Görevi! #Shorts"`, max 55 karakter + `" #Shorts"`).
 4. 8 CÜMLELİK HIZLI HİKAYE AKIŞI (yalnızca verilen Wikipedia/güncel haber gerçeklerine dayan, bilgi uydurma):
    - 1. cümle: 3-5 kelimelik direkt jet soru (`"[Oyuncu] şimdi ne yapıyor?"`).
    - 2. cümle: Hemen konuya gir — onu ilk nerede tanıdık, büyük çıkışı (kulüp adı net geçsin!).
