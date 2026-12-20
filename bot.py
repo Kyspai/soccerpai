@@ -71,12 +71,8 @@ def _resolve_slot() -> str:
         return explicit
     if explicit == "night":
         return "nostalgia"
-    tr_hour = (datetime.now(timezone.utc) + timedelta(hours=3)).hour
-    if tr_hour < 15:
-        return "nostalgia"
-    if tr_hour < 20:
-        return "matchday"
-    return "nostalgia"
+    # Günde 1 prime-time (19:12 TR): önce bu akşam Büyük-4/Avrupa devi maçı varsa match_preview, yoksa nostalgia
+    return "matchday"
 
 
 def run() -> int:
@@ -147,6 +143,19 @@ def run() -> int:
             history_key = preview_key
             source_context = preview.build_context()
             logger.info("MAÇ ÖNÜ ANALİZİ MODU AKTİF -> %s (%s, %s)", preview.match_label, preview.competition, preview.kickoff_tr)
+        elif os.getenv("SLOT_MODE", "auto").strip().lower() == "auto":
+            # Bu akşam büyük maç yoksa en çok izlenen format olan Nostalji'ye geç
+            slot = "nostalgia"
+            player_name, club_key, league_hint = pick_next_player(past, forced_player="")
+            nostalgia_profile = research_player(player_name, club_key, league_hint)
+            source_context = (
+                f"Oyuncu: {nostalgia_profile.player_name}\n"
+                f"Süper Lig Kulübü: {nostalgia_profile.super_lig_hint}\n\n"
+                f"Biyografi & Kariyer (Wikipedia):\n{nostalgia_profile.wiki_summary}\n\n"
+                f"2025-2026 Güncel Haberler:\n{nostalgia_profile.recent_news or 'Güncel ekstra haber yok; Wikipedia bilgisine dayan.'}"
+            )
+            history_key = f"NOSTALGIA: {player_name}"
+            logger.info("Bu akşam büyük maç yok -> Prime-time Nostalji seçildi: %s (%s)", player_name, club_key)
         else:
             if slot == "match_preview":
                 logger.info("Bugün için yeni Büyük-4 akşam maçı bulunamadı; güncel futbol gündemine geçiliyor.")
@@ -206,12 +215,8 @@ def run() -> int:
         encoding="utf-8",
     )
 
-    if slot == "match_preview":
-        first_comment = "Bu akşam skor ne olur? Tahminini bırak, maç sonu doğru bileni kalpliyoruz 👇⚽"
-    elif slot == "nostalgia":
-        first_comment = "Sıradaki bölümde hangi eski Süper Lig yıldızını inceleyelim? Yorumda yaz 👇🔥"
-    else:
-        first_comment = "Senin kararın ne? Tarafını yorumda yaz 👇⚽"
+    # Robotik anlık API yorumu YouTube spam/0-view frenini tetiklediği için devre dışı bırakıldı
+    first_comment = ""
 
     if not DRY_RUN and has_youtube_credentials():
         yt_url = upload_youtube_with_hotfix(
