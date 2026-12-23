@@ -2,8 +2,8 @@ name: SoccerPai Shorts & Reels Otomasyonu
 
 on:
   schedule:
-    # Günde 1 prime-time yayın (19:12 TR = 16:12 UTC) -> Yeni kanalda spam/0-view frenini engeller
-    - cron: "12 16 * * *"
+    # Günde 1 prime-time yayın (16:43 TR = 13:43 UTC -> GitHub cron gecikmesiyle 17:00-20:00 TR prime-time bandına oturur)
+    - cron: "43 13 * * *"
   workflow_dispatch:
     inputs:
       slot_mode:
